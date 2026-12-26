@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopping Cart &amp; Checkout | MOD Zone</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="cart">
+    <div id="appNavbar"></div>
+
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-tag">Order Summary</span>
+            <h1>Your <span class="accent">Shopping Cart</span></h1>
+            <p>Review your performance parts and complete your order via Cash on Delivery or Bank Transfer.</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <div id="orderSuccessBox"></div>
+            <div id="cartContainer" style="margin-bottom:36px;"></div>
+
+            <div id="checkoutSection" class="card" style="max-width:720px; margin:0 auto;">
+                <span class="section-tag">Checkout</span>
+                <h2 style="font-size:1.9rem; text-transform:uppercase; margin-bottom:18px;">
+                    Delivery &amp; <span class="accent">Payment</span>
+                </h2>
+
+                <form id="checkoutForm">
+                    <div class="grid-2" style="gap:14px;">
+                        <div class="form-group">
+                            <label class="form-label" for="checkoutName">Full Name</label>
+                            <input type="text" id="checkoutName" class="form-control" placeholder="Kasun Perera" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="checkoutPhone">Phone Number</label>
+                            <input type="tel" id="checkoutPhone" class="form-control" placeholder="+94 77 123 4567" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="checkoutAddress">Delivery Address</label>
+                        <textarea id="checkoutAddress" rows="2" class="form-control" placeholder="Street address, city, postal code..." required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Payment Method</label>
+                        <div style="display:flex; gap:18px; flex-wrap:wrap;">
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                                <input type="radio" name="payment_method" value="COD" checked style="accent-color:var(--accent);">
+                                <span>Cash on Delivery (COD)</span>
+                            </label>
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                                <input type="radio" name="payment_method" value="Bank Transfer" style="accent-color:var(--accent);">
+                                <span>Bank Transfer (Upload Slip)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div id="bankSlipGroup" class="form-group" style="display:none; padding:16px; background:var(--bg-elevated); border:1px solid var(--border-color); border-radius:var(--radius-sm);">
+                        <p class="muted-text" style="font-size:0.86rem; margin-bottom:10px;">
+                            <strong>Bank Details:</strong> Commercial Bank &bull; Acc: <code>8001234567</code> &bull; Branch: Colombo 05 (MOD Zone Pvt Ltd)
+                        </p>
+                        <label class="form-label" for="slipFileInput">Upload Payment Slip Image</label>
+                        <input type="file" id="slipFileInput" accept="image/png,image/jpeg,image/webp" class="form-control">
+                        <div id="slipPreview"></div>
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 0; border-top:1px solid var(--border-color); margin-top:14px;">
+                        <span style="font-size:1.1rem;">Order Total:</span>
+                        <strong id="checkoutTotalDisplay" class="price-tag" style="font-size:1.6rem;">LKR 0</strong>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block btn-lg">
+                        <i class="fa-solid fa-check-double"></i> Place Order
+                    </button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <div id="appFooter"></div>
+
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/main.js"></script>
+</body>
+</html>

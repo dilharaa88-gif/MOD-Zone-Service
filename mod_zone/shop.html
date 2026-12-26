@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parts &amp; Accessories Shop | MOD Zone</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="shop">
+    <div id="appNavbar"></div>
+
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-tag">Aftermarket &amp; OEM+ Store</span>
+            <h1>MOD Zone <span class="accent">Parts Shop</span></h1>
+            <p>Shop carbon aero, forged wheels, Bi-LED lighting, ester-core racing oils, and ceramic detailing kits.</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:34px;">
+                <div id="shopCategoryTabs" style="display:flex; gap:10px; flex-wrap:wrap;"></div>
+                <div style="min-width:260px; flex:0 1 320px;">
+                    <input type="search" id="shopSearchInput" class="form-control" placeholder="Search parts, oils, wheels...">
+                </div>
+            </div>
+
+            <div class="grid-4" id="shopProductsGrid"></div>
+        </div>
+    </section>
+
+    <div id="appFooter"></div>
+
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/main.js"></script>
+</body>
+</html>

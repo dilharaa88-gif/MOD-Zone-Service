@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account &amp; Digital Service Book | MOD Zone</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="auth">
+    <div id="appNavbar"></div>
+
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-tag">Driver Portal</span>
+            <h1>Account &amp; <span class="accent">Service Book</span></h1>
+            <p>Sign in to view your vehicle's Digital Service Book, active bookings, and parts order history.</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <!-- Guest View: Tabbed Login / Register -->
+            <div id="authGuestView" style="max-width:500px; margin:0 auto;">
+                <div class="card">
+                    <div style="display:flex; gap:10px; margin-bottom:22px;">
+                        <button type="button" id="tabLoginBtn" class="btn btn-primary" style="flex:1;">Login</button>
+                        <button type="button" id="tabRegisterBtn" class="btn btn-outline" style="flex:1;">Register</button>
+                    </div>
+
+                    <!-- Login Form -->
+                    <form id="loginForm">
+                        <div class="form-group">
+                            <label class="form-label" for="loginEmail">Email Address</label>
+                            <input type="email" id="loginEmail" class="form-control" placeholder="kasun@example.com" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="loginPassword">Password</label>
+                            <input type="password" id="loginPassword" class="form-control" placeholder="••••••••" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-block btn-lg">Sign In</button>
+
+                        <div style="margin-top:18px; padding:12px 14px; background:var(--bg-elevated); border-radius:var(--radius-sm); font-size:0.84rem;" class="muted-text">
+                            <strong>Demo Accounts:</strong><br>
+                            Admin: <code>admin@modzone.lk</code> / <code>admin123</code><br>
+                            Customer: <code>kasun@example.com</code> / <code>user123</code>
+                        </div>
+                    </form>
+
+                    <!-- Register Form -->
+                    <form id="registerForm" style="display:none;">
+                        <div class="form-group">
+                            <label class="form-label" for="regName">Full Name</label>
+                            <input type="text" id="regName" class="form-control" placeholder="Dilshan Silva" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="regPhone">Phone Number</label>
+                            <input type="tel" id="regPhone" class="form-control" placeholder="+94 77 123 4567" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="regEmail">Email Address</label>
+                            <input type="email" id="regEmail" class="form-control" placeholder="driver@example.com" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="regPassword">Password (min 6 chars)</label>
+                            <input type="password" id="regPassword" class="form-control" minlength="6" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-block btn-lg">Create Account</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Logged-In View: Digital Service Book -->
+            <div id="authProfileView" style="display:none;">
+                <div class="card" id="profileHeaderCard" style="margin-bottom:28px;"></div>
+
+                <h3 style="font-size:1.6rem; text-transform:uppercase; margin-bottom:14px;">
+                    Service &amp; Mod <span class="accent">Bookings</span>
+                </h3>
+                <div class="table-responsive" style="margin-bottom:34px;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Job Code</th>
+                                <th>Vehicle</th>
+                                <th>Service</th>
+                                <th>Date &amp; Slot</th>
+                                <th>Status</th>
+                                <th>Tracker</th>
+                            </tr>
+                        </thead>
+                        <tbody id="profileBookingsBody"></tbody>
+                    </table>
+                </div>
+
+                <h3 style="font-size:1.6rem; text-transform:uppercase; margin-bottom:14px;">
+                    Parts <span class="accent">Order History</span>
+                </h3>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Order #</th>
+                                <th>Date</th>
+                                <th>Items</th>
+                                <th>Payment</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="profileOrdersBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div id="appFooter"></div>
+
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/main.js"></script>
+</body>
+</html>

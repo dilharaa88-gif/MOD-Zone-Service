@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Vehicle Tracker | MOD Zone</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="tracker">
+    <div id="appNavbar"></div>
+
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-tag">Real-Time Workshop Telemetry</span>
+            <h1>Live Vehicle <span class="accent">Status Tracker</span></h1>
+            <p>Enter your MOD Zone Job Code (e.g., MZ-1041) or License Plate Number to view your vehicle's live bay progress.</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container" style="max-width:920px;">
+            <div class="card" style="margin-bottom:28px;">
+                <form id="trackerForm" style="display:flex; gap:12px; flex-wrap:wrap;">
+                    <input type="text"
+                           id="trackerQueryInput"
+                           class="form-control"
+                           style="flex:1; min-width:220px;"
+                           placeholder="Enter Job Code (MZ-1041) or Vehicle Number (CAB-8842)"
+                           required>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-magnifying-glass"></i> Track Vehicle
+                    </button>
+                </form>
+
+                <div style="margin-top:14px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:0.85rem;">
+                    <span class="muted-text">Quick Demo:</span>
+                    <button type="button" class="badge badge-progress demo-job-chip" data-code="MZ-1041" style="border:none; cursor:pointer;">MZ-1041</button>
+                    <button type="button" class="badge badge-approved demo-job-chip" data-code="MZ-1042" style="border:none; cursor:pointer;">MZ-1042</button>
+                    <button type="button" class="badge badge-pending demo-job-chip" data-code="MZ-1043" style="border:none; cursor:pointer;">MZ-1043</button>
+                </div>
+            </div>
+
+            <div id="trackerResult"></div>
+        </div>
+    </section>
+
+    <div id="appFooter"></div>
+
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/main.js"></script>
+</body>
+</html>

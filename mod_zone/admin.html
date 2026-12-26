@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Command Center | MOD Zone</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="admin">
+    <div id="appNavbar"></div>
+
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-tag">Workshop Operations</span>
+            <h1>Admin <span class="accent">Command Center</span></h1>
+            <p>Manage bay bookings, live tracker statuses, parts inventory, services, orders, and gallery transformations.</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <!-- Role Guard -->
+            <div id="adminGuard" style="display:none; max-width:520px; margin:0 auto;">
+                <div class="card" style="text-align:center; padding:40px 24px;">
+                    <i class="fa-solid fa-lock" style="font-size:2.5rem; color:var(--accent); margin-bottom:14px;"></i>
+                    <h2>Admin Access Required</h2>
+                    <p class="muted-text" style="margin:10px 0 22px;">
+                        Please sign in with an administrator account (<code>admin@modzone.lk</code> / <code>admin123</code>) to access this dashboard.
+                    </p>
+                    <a href="auth.html" class="btn btn-primary" style="margin:0 auto;">Go to Login</a>
+                </div>
+            </div>
+
+            <!-- Admin Main Dashboard -->
+            <div id="adminMain" style="display:none;">
+                <div style="display:flex; justify-content:flex-end; margin-bottom:18px;">
+                    <button type="button" id="resetDemoDataBtn" class="btn btn-sm btn-danger-outline">
+                        <i class="fa-solid fa-rotate-left"></i> Reset Demo Data
+                    </button>
+                </div>
+
+                <!-- KPI Cards -->
+                <div class="grid-4" style="margin-bottom:32px;">
+                    <div class="kpi-card">
+                        <div>
+                            <div class="kpi-value" id="kpiBookings">0</div>
+                            <div class="kpi-label">Total Bookings</div>
+                        </div>
+                        <div class="kpi-icon"><i class="fa-solid fa-calendar-check"></i></div>
+                    </div>
+                    <div class="kpi-card">
+                        <div>
+                            <div class="kpi-value accent" id="kpiRevenue">LKR 0</div>
+                            <div class="kpi-label">Parts Revenue</div>
+                        </div>
+                        <div class="kpi-icon"><i class="fa-solid fa-coins"></i></div>
+                    </div>
+                    <div class="kpi-card">
+                        <div>
+                            <div class="kpi-value" id="kpiPendingOrders">0</div>
+                            <div class="kpi-label">Pending Orders</div>
+                        </div>
+                        <div class="kpi-icon"><i class="fa-solid fa-box-open"></i></div>
+                    </div>
+                    <div class="kpi-card">
+                        <div>
+                            <div class="kpi-value" id="kpiLowStock">0</div>
+                            <div class="kpi-label">Low Stock Alerts</div>
+                        </div>
+                        <div class="kpi-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    </div>
+                </div>
+
+                <!-- Admin Navigation Tabs -->
+                <div class="tab-bar">
+                    <button type="button" class="btn btn-sm btn-primary admin-tab-btn" data-tab="bookings">Bookings &amp; Tracker</button>
+                    <button type="button" class="btn btn-sm btn-outline admin-tab-btn" data-tab="products">Parts Inventory</button>
+                    <button type="button" class="btn btn-sm btn-outline admin-tab-btn" data-tab="services">Services</button>
+                    <button type="button" class="btn btn-sm btn-outline admin-tab-btn" data-tab="orders">Orders &amp; Slips</button>
+                    <button type="button" class="btn btn-sm btn-outline admin-tab-btn" data-tab="gallery">Gallery Manager</button>
+                </div>
+
+                <!-- 1. Bookings Panel -->
+                <div class="admin-tab-panel" data-panel="bookings">
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Job Code</th>
+                                    <th>Customer</th>
+                                    <th>Vehicle</th>
+                                    <th>Service</th>
+                                    <th>Date &amp; Slot</th>
+                                    <th>Live Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminBookingsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 2. Products CRUD Panel -->
+                <div class="admin-tab-panel" data-panel="products" style="display:none;">
+                    <div class="grid-2" style="align-items:start;">
+                        <div class="card">
+                            <h3 id="prodFormTitle" style="font-size:1.45rem; margin-bottom:16px;">Add New Product</h3>
+                            <form id="adminProductForm">
+                                <input type="hidden" id="prodEditId">
+                                <div class="form-group">
+                                    <label class="form-label" for="prodName">Product Name</label>
+                                    <input type="text" id="prodName" class="form-control" required>
+                                </div>
+                                <div class="grid-2" style="gap:12px;">
+                                    <div class="form-group">
+                                        <label class="form-label" for="prodCategory">Category</label>
+                                        <select id="prodCategory" class="form-control" required>
+                                            <option value="Spoilers">Spoilers</option>
+                                            <option value="Wheels">Wheels</option>
+                                            <option value="Lighting">Lighting</option>
+                                            <option value="Oils">Oils</option>
+                                            <option value="Detailing Kits">Detailing Kits</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="prodPrice">Price (LKR)</label>
+                                        <input type="number" id="prodPrice" class="form-control" min="0" required>
+                                    </div>
+                                </div>
+                                <div class="grid-2" style="gap:12px;">
+                                    <div class="form-group">
+                                        <label class="form-label" for="prodStock">Stock Qty</label>
+                                        <input type="number" id="prodStock" class="form-control" min="0" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="prodImageFile">Upload Image (Optional)</label>
+                                        <input type="file" id="prodImageFile" accept="image/*" class="form-control">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="prodImage">Image URL</label>
+                                    <input type="text" id="prodImage" class="form-control" placeholder="https://...">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="prodDesc">Description</label>
+                                    <textarea id="prodDesc" rows="3" class="form-control" required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-block">Save Product</button>
+                            </form>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Img</th>
+                                        <th>Product</th>
+                                        <th>Category</th>
+                                        <th>Price</th>
+                                        <th>Stock</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminProductsBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Services CRUD Panel -->
+                <div class="admin-tab-panel" data-panel="services" style="display:none;">
+                    <div class="grid-2" style="align-items:start;">
+                        <div class="card">
+                            <h3 id="srvFormTitle" style="font-size:1.45rem; margin-bottom:16px;">Add New Service</h3>
+                            <form id="adminServiceForm">
+                                <input type="hidden" id="srvEditId">
+                                <div class="form-group">
+                                    <label class="form-label" for="srvTitle">Service Title</label>
+                                    <input type="text" id="srvTitle" class="form-control" required>
+                                </div>
+                                <div class="grid-2" style="gap:12px;">
+                                    <div class="form-group">
+                                        <label class="form-label" for="srvCategory">Category</label>
+                                        <select id="srvCategory" class="form-control" required>
+                                            <option value="Service">Service</option>
+                                            <option value="Modifying">Modifying</option>
+                                            <option value="Detailing">Detailing</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="srvPrice">Base Price (LKR)</label>
+                                        <input type="number" id="srvPrice" class="form-control" min="0" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="srvHours">Estimated Duration (Hours)</label>
+                                    <input type="number" id="srvHours" class="form-control" step="0.5" min="0.5" required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="srvDesc">Description</label>
+                                    <textarea id="srvDesc" rows="3" class="form-control" required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-block">Save Service</button>
+                            </form>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Title</th>
+                                        <th>Category</th>
+                                        <th>Base Price</th>
+                                        <th>Duration</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminServicesBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. Orders Panel -->
+                <div class="admin-tab-panel" data-panel="orders" style="display:none;">
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Order #</th>
+                                    <th>Customer</th>
+                                    <th>Items</th>
+                                    <th>Total</th>
+                                    <th>Payment / Slip</th>
+                                    <th>Order Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminOrdersBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 5. Gallery Manager Panel -->
+                <div class="admin-tab-panel" data-panel="gallery" style="display:none;">
+                    <div class="grid-2" style="align-items:start;">
+                        <div class="card">
+                            <h3 style="font-size:1.45rem; margin-bottom:16px;">Add Before &amp; After Build</h3>
+                            <form id="adminGalleryForm">
+                                <div class="form-group">
+                                    <label class="form-label" for="galTitle">Transformation Title</label>
+                                    <input type="text" id="galTitle" class="form-control" placeholder="e.g. 9H Ceramic &amp; Carbon Aero" required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="galVehicle">Vehicle Name</label>
+                                    <input type="text" id="galVehicle" class="form-control" placeholder="e.g. 2021 BMW M4" required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="galBefore">Before Image URL</label>
+                                    <input type="url" id="galBefore" class="form-control" placeholder="https://..." required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="galAfter">After Image URL</label>
+                                    <input type="url" id="galAfter" class="form-control" placeholder="https://..." required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="galDesc">Description</label>
+                                    <textarea id="galDesc" rows="3" class="form-control" required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-block">Add to Gallery</button>
+                            </form>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Before</th>
+                                        <th>After</th>
+                                        <th>Title</th>
+                                        <th>Vehicle</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminGalleryBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Bank Slip Modal -->
+    <div class="modal-backdrop" id="slipModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>Bank Transfer Payment Slip</h3>
+                <button type="button" class="modal-close" id="closeSlipModalBtn">&times;</button>
+            </div>
+            <img id="slipModalImg" src="" alt="Payment Slip" style="width:100%; border-radius:8px; border:1px solid var(--border-color);">
+        </div>
+    </div>
+
+    <div id="appFooter"></div>
+
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Services &amp; Online Booking | MOD Zone</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="services">
+    <div id="appNavbar"></div>
+
+    <section class="page-hero">
+        <div class="container">
+            <span class="section-tag">Precision Garage Bays</span>
+            <h1>Services &amp; <span class="accent">Online Booking</span></h1>
+            <p>Browse our maintenance, tuning, and detailing packages, estimate your custom build in LKR, and reserve your bay slot.</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <div id="serviceCategoryTabs" style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap; margin-bottom:38px;"></div>
+            <div class="grid-3" id="servicesGrid"></div>
+        </div>
+    </section>
+
+    <!-- Virtual Mod Estimator & Booking Section -->
+    <section class="section section-dark" id="estimator">
+        <div class="container">
+            <div class="grid-2" style="align-items:start;">
+                <!-- Virtual Mod Estimator -->
+                <div class="card">
+                    <span class="section-tag">Interactive Calculator</span>
+                    <h2 style="font-size:2rem; text-transform:uppercase; margin-bottom:8px;">
+                        Virtual <span class="accent">Mod Estimator</span>
+                    </h2>
+                    <p class="muted-text" style="font-size:0.92rem; margin-bottom:20px;">
+                        Select multiple services or modifications below to calculate your combined LKR estimate and workshop time.
+                    </p>
+
+                    <div id="estimatorList" style="display:flex; flex-direction:column; gap:10px; max-height:390px; overflow-y:auto; padding-right:6px;"></div>
+
+                    <div style="margin-top:20px; padding:18px; background:rgba(230,57,70,0.08); border:1px solid rgba(230,57,70,0.3); border-radius:var(--radius-sm);">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                            <span class="muted-text">Selected Items:</span>
+                            <strong id="estSelectedCount">0</strong>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                            <span class="muted-text">Estimated Workshop Time:</span>
+                            <strong id="estTotalHours">0.0 hrs</strong>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:1.25rem; border-top:1px solid var(--border-color); padding-top:10px;">
+                            <span>Estimated Total:</span>
+                            <strong id="estTotalPrice" class="accent">LKR 0</strong>
+                        </div>
+                    </div>
+
+                    <button type="button" id="applyEstimatorBtn" class="btn btn-outline btn-block" style="margin-top:14px;">
+                        <i class="fa-solid fa-copy"></i> Add Selected Mods to Booking Notes
+                    </button>
+                </div>
+
+                <!-- Appointment Booking Form -->
+                <div class="card" id="bookingFormCard">
+                    <span class="section-tag">Reserve Your Bay</span>
+                    <h2 style="font-size:2rem; text-transform:uppercase; margin-bottom:16px;">
+                        Book an <span class="accent">Appointment</span>
+                    </h2>
+
+                    <div id="bookingResultBox"></div>
+
+                    <form id="bookingForm">
+                        <div class="grid-2" style="gap:14px;">
+                            <div class="form-group">
+                                <label class="form-label" for="vehicleType">Vehicle Type</label>
+                                <select id="vehicleType" class="form-control" required>
+                                    <option value="">Select Type</option>
+                                    <option value="Sedan">Sedan</option>
+                                    <option value="Coupe / Sports">Coupe / Sports</option>
+                                    <option value="SUV / 4x4">SUV / 4x4</option>
+                                    <option value="Hatchback">Hatchback</option>
+                                    <option value="Pickup / Truck">Pickup / Truck</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="vehicleNumber">License Plate</label>
+                                <input type="text" id="vehicleNumber" class="form-control" placeholder="e.g. CAB-8842" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="vehicleModel">Vehicle Make &amp; Model</label>
+                            <input type="text" id="vehicleModel" class="form-control" placeholder="e.g. 2021 Subaru WRX STI" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="serviceSelect">Primary Service / Package</label>
+                            <select id="serviceSelect" class="form-control" required></select>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="bookingDate">Preferred Date</label>
+                            <input type="date" id="bookingDate" class="form-control" required>
+                            <small id="slotStatusMsg" class="muted-text" style="display:block; margin-top:6px; font-size:0.82rem;"></small>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Available Time Slots</label>
+                            <div class="slot-grid" id="slotGrid"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="bookingNotes">Additional Mods / Notes</label>
+                            <textarea id="bookingNotes" rows="3" class="form-control" placeholder="Special requests, octane preference, or extra mods..."></textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block btn-lg">
+                            <i class="fa-solid fa-calendar-check"></i> Confirm Booking
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div id="appFooter"></div>
+
+    <script src="assets/js/data.js"></script>
+    <script src="assets/js/main.js"></script>
+</body>
+</html>
