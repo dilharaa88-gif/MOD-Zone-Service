@@ -15,7 +15,8 @@
         initNavbarBehavior();
 
         if (!DB.getState().apiReady) {
-            showToast('Please run this site via XAMPP Apache (http://localhost/mod_zone/) to connect to MySQL.', 'error');
+            console.error('api.php or the database is not available. See "Common problems" in the readme.');
+            showToast('We can’t load the site right now. Please try again shortly.', 'error');
         }
 
         const page = document.body.dataset.page || '';
@@ -42,7 +43,7 @@
                 initAuthPage();
                 break;
             case 'admin':
-                initAdminPage();
+                window.ModZoneAdmin.init(); // assets/js/admin.js
                 break;
             default:
                 break;
@@ -185,7 +186,6 @@
                 <div class="footer-bottom">
                     <div class="container footer-bottom-inner">
                         <p>&copy; ${new Date().getFullYear()} MOD Zone. All rights reserved.</p>
-                        <p class="muted-text">Connected to MySQL (mod_zone).</p>
                     </div>
                 </div>
             </footer>
@@ -242,6 +242,30 @@
             toast.style.transition = 'opacity 0.3s ease';
             setTimeout(() => toast.remove(), 300);
         }, 3400);
+    }
+
+    /** Login page link that returns to `next` (a page of this site) afterwards. */
+    function loginUrl(next) {
+        return `auth.html?next=${encodeURIComponent(next)}`;
+    }
+
+    /** The page to return to after login, or null. Only known pages are allowed. */
+    function getNextPage() {
+        const next = new URLSearchParams(window.location.search).get('next') || '';
+        return /^(shop|cart|services)\.html(\?[\w=&%+-]*)?$/.test(next) ? next : null;
+    }
+
+    function loginPromptHtml(title, text, next) {
+        return `
+            <div style="text-align:center; padding:24px 12px;">
+                <i class="fa-solid fa-lock" style="font-size:2.2rem; color:var(--accent); margin-bottom:14px;"></i>
+                <h3>${esc(title)}</h3>
+                <p class="muted-text" style="margin:8px 0 20px;">${esc(text)}</p>
+                <a href="${esc(loginUrl(next))}" class="btn btn-primary">
+                    <i class="fa-solid fa-right-to-bracket"></i> Login or Register
+                </a>
+            </div>
+        `;
     }
 
     function statusBadgeClass(status) {
@@ -367,6 +391,10 @@
 
             gridWrap.querySelectorAll('.select-service-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
+                    if (!state.user) {
+                        window.location.href = loginUrl(`services.html?service=${btn.dataset.id}`);
+                        return;
+                    }
                     if (serviceSelect) serviceSelect.value = btn.dataset.id;
                     document.getElementById('bookingFormCard')?.scrollIntoView({ behavior: 'smooth' });
                 });
@@ -444,7 +472,7 @@
         async function renderSlots(selectedDate) {
             if (!slotGrid) return;
             const statusMsg = document.getElementById('slotStatusMsg');
-            if (statusMsg) statusMsg.textContent = 'Checking live MySQL slot availability...';
+            if (statusMsg) statusMsg.textContent = 'Checking available times...';
 
             let booked = [];
             try {
@@ -530,7 +558,7 @@
                     resultBox.innerHTML = `
                         <div style="padding:20px; background:rgba(46,204,113,0.1); border:1px solid var(--success); border-radius:var(--radius-md); margin-bottom:20px;">
                             <h3 style="color:var(--success); margin-bottom:6px;">
-                                <i class="fa-solid fa-circle-check"></i> Booking Saved to MySQL!
+                                <i class="fa-solid fa-circle-check"></i> Booking received!
                             </h3>
                             <p class="muted-text" style="font-size:0.9rem;">Your unique Job Code:</p>
                             <div style="font-family:var(--font-display); font-size:2rem; font-weight:700; letter-spacing:0.08em; margin:6px 0 10px;">
@@ -551,13 +579,27 @@
                     `;
                 }
 
-                showToast(`Booking confirmed! Job Code: ${bk.job_code}`, 'success');
+                showToast(`Booking received! Job Code: ${bk.job_code}`, 'success');
             });
         }
 
         renderServiceTabs();
         renderServiceCards();
         renderEstimatorAndSelect();
+
+        const chosenService = state.services.find((s) => String(s.id) === urlParams.get('service'));
+        if (!state.user) {
+            if (bookingForm) bookingForm.style.display = 'none';
+            document.getElementById('bookingResultBox').innerHTML = loginPromptHtml(
+                'Log in to book a service',
+                'You need an account to reserve a bay and track your vehicle.',
+                chosenService ? `services.html?service=${chosenService.id}` : 'services.html?book=1'
+            );
+        } else if (chosenService || urlParams.has('book')) {
+            // Back from the login page: continue the booking.
+            if (chosenService) serviceSelect.value = chosenService.id;
+            document.getElementById('bookingFormCard')?.scrollIntoView();
+        }
     }
 
     /* ========================================================================
@@ -576,14 +618,6 @@
             { key: 'Ready for Pickup', icon: 'fa-flag-checkered', label: 'Ready for Pickup' },
         ];
 
-        const stageMap = {
-            'Pending': 0,
-            'Approved': 1,
-            'In Progress': 2,
-            'Washing/Detailing': 3,
-            'Ready for Pickup': 4,
-        };
-
         async function lookup(q) {
             const query = q.trim();
             if (!query || !resultWrap) return;
@@ -601,13 +635,18 @@
             const booking = res.booking;
             const logs = res.logs || [];
             const status = booking.status;
-            const currentIdx = stageMap[status] ?? -1;
+
+            // Not every car is washed: show that step only if this one was.
+            const WASH = 'Washing/Detailing';
+            const washed = status === WASH || logs.some((l) => l.new_status === WASH || l.old_status === WASH);
+            const steps = stages.filter((st) => st.key !== WASH || washed);
+            const currentIdx = steps.findIndex((st) => st.key === status);
 
             const stepperHtml = status === 'Cancelled'
                 ? `<div class="alert alert-error" style="margin-top:20px;"><span>This booking was cancelled. Please contact MOD Zone to reschedule.</span></div>`
                 : `
                     <div class="stepper">
-                        ${stages.map((st, idx) => {
+                        ${steps.map((st, idx) => {
                             let cls = '';
                             if (currentIdx > idx) cls = 'completed';
                             else if (currentIdx === idx) cls = 'active';
@@ -777,6 +816,12 @@
 
             grid.querySelectorAll('.add-to-cart-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
+                    if (!DB.getCurrentUser()) {
+                        window.location.href = loginUrl(activeCat === 'All'
+                            ? 'shop.html'
+                            : `shop.html?category=${encodeURIComponent(activeCat)}`);
+                        return;
+                    }
                     const res = DB.addToCart(Number(btn.dataset.id), 1);
                     if (res.ok) {
                         updateCartBadge();
@@ -814,6 +859,16 @@
             if (!cartWrap) return;
             const products = DB.getState().products;
             const cart = DB.getCart();
+
+            if (!DB.getCurrentUser()) {
+                cartWrap.innerHTML = `<div class="card">${loginPromptHtml(
+                    'Log in to use your cart',
+                    'You need an account to add parts to your cart and place an order.',
+                    'cart.html'
+                )}</div>`;
+                document.getElementById('checkoutSection').style.display = 'none';
+                return;
+            }
 
             if (!cart.length) {
                 cartWrap.innerHTML = `
@@ -1001,7 +1056,7 @@
                     successBox.innerHTML = `
                         <div class="alert alert-success">
                             <span>
-                                <strong>Order ${esc(res.order_code)} Saved to MySQL!</strong>
+                                <strong>Order ${esc(res.order_code)} received!</strong>
                                 Total: ${DB.formatLKR(res.total)} (${esc(paymentMethod)}).
                             </span>
                         </div>
@@ -1200,7 +1255,10 @@
                 }
 
                 showToast(`Welcome back, ${res.user.name}!`, 'success');
-                if (res.user.role === 'admin' || res.user.role === 'moderator') {
+                const nextPage = getNextPage();
+                if (nextPage) {
+                    window.location.href = nextPage;
+                } else if (res.user.role === 'admin' || res.user.role === 'moderator') {
                     setTimeout(() => { window.location.href = 'admin.html'; }, 450);
                 } else {
                     await DB.bootstrap();
@@ -1239,367 +1297,23 @@
                     return;
                 }
 
+                const nextPage = getNextPage();
+                if (nextPage) {
+                    window.location.href = nextPage;
+                    return;
+                }
+
                 await DB.bootstrap();
                 renderNavbar();
                 renderAuthState();
-                showToast('Account created in MySQL! Welcome to MOD Zone.', 'success');
+                showToast('Account created. Welcome to MOD Zone!', 'success');
             });
         }
 
         renderAuthState();
-    }
-
-    /* ========================================================================
-       8. Admin Panel (admin.html)
-       ======================================================================== */
-    function initAdminPage() {
-        const user = DB.getCurrentUser();
-        const guardEl = document.getElementById('adminGuard');
-        const mainEl = document.getElementById('adminMain');
-
-        if (!user || (user.role !== 'admin' && user.role !== 'moderator')) {
-            if (guardEl) guardEl.style.display = 'block';
-            if (mainEl) mainEl.style.display = 'none';
-            return;
+        if (authAlertBox && getNextPage() && !DB.getCurrentUser()) {
+            authAlertBox.innerHTML = '<div class="alert alert-info"><span>Please log in or create an account to continue.</span></div>';
         }
-
-        if (guardEl) guardEl.style.display = 'none';
-        if (mainEl) mainEl.style.display = 'block';
-
-        let activeTab = 'bookings';
-
-        async function refreshAndRender() {
-            await DB.bootstrap();
-            renderAll();
-        }
-
-        function renderAll() {
-            const state = DB.getState();
-
-            const revenue = state.orders
-                .filter((o) => o.order_status !== 'Cancelled')
-                .reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
-            const pendingOrders = state.orders.filter((o) => o.order_status === 'Pending').length;
-            const lowStock = state.products.filter((p) => Number(p.stock_qty) <= 3).length;
-
-            document.getElementById('kpiBookings').textContent = state.bookings.length;
-            document.getElementById('kpiRevenue').textContent = DB.formatLKR(revenue);
-            document.getElementById('kpiPendingOrders').textContent = pendingOrders;
-            document.getElementById('kpiLowStock').textContent = lowStock;
-
-            renderBookingsTable(state);
-            renderProductsTable(state);
-            renderServicesTable(state);
-            renderOrdersTable(state);
-            renderGalleryTable(state);
-        }
-
-        function renderBookingsTable(state) {
-            const tbody = document.getElementById('adminBookingsBody');
-            if (!tbody) return;
-            const statuses = ['Pending', 'Approved', 'In Progress', 'Washing/Detailing', 'Ready for Pickup', 'Cancelled'];
-
-            tbody.innerHTML = state.bookings.map((b) => `
-                <tr>
-                    <td><strong>${esc(b.job_code)}</strong></td>
-                    <td>${esc(b.customer_name || 'Guest')}</td>
-                    <td>${esc(b.vehicle_model)}<br><small class="muted-text">${esc(b.vehicle_number)}</small></td>
-                    <td>${esc(b.service_title || 'N/A')}</td>
-                    <td>${esc(b.booking_date)}<br><small class="muted-text">${esc(b.time_slot)}</small></td>
-                    <td>
-                        <select class="form-control admin-booking-status" data-id="${b.id}" style="padding:6px 10px; min-width:165px;">
-                            ${statuses.map((st) => `<option value="${esc(st)}" ${b.status === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
-                        </select>
-                    </td>
-                    <td>
-                        <button type="button" class="btn btn-sm btn-danger-outline delete-booking-btn" data-id="${b.id}">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                    </td>
-                </tr>
-            `).join('');
-
-            tbody.querySelectorAll('.admin-booking-status').forEach((sel) => {
-                sel.addEventListener('change', async () => {
-                    const res = await DB.apiPost('admin_booking_status', {
-                        id: Number(sel.dataset.id),
-                        status: sel.value,
-                    });
-                    if (res.ok) showToast(`Booking status updated to ${sel.value} (logged in MySQL).`, 'success');
-                    else showToast(res.message || 'Update failed.', 'error');
-                });
-            });
-
-            tbody.querySelectorAll('.delete-booking-btn').forEach((btn) => {
-                btn.addEventListener('click', async () => {
-                    await DB.apiPost('admin_delete_booking', { id: Number(btn.dataset.id) });
-                    await refreshAndRender();
-                    showToast('Booking deleted.', 'info');
-                });
-            });
-        }
-
-        function renderProductsTable(state) {
-            const tbody = document.getElementById('adminProductsBody');
-            if (!tbody) return;
-            tbody.innerHTML = state.products.map((p) => `
-                <tr>
-                    <td><img src="${esc(p.image_url)}" alt="${esc(p.name)}" style="width:46px; height:46px; object-fit:cover; border-radius:6px;"></td>
-                    <td><strong>${esc(p.name)}</strong></td>
-                    <td>${esc(p.category)}</td>
-                    <td class="accent"><strong>${DB.formatLKR(p.price)}</strong></td>
-                    <td><span class="badge ${Number(p.stock_qty) <= 3 ? 'badge-cancelled' : 'badge-ready'}">${p.stock_qty}</span></td>
-                    <td>
-                        <button type="button" class="btn btn-sm btn-outline edit-product-btn" data-id="${p.id}">Edit</button>
-                        <button type="button" class="btn btn-sm btn-danger-outline delete-product-btn" data-id="${p.id}">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                    </td>
-                </tr>
-            `).join('');
-
-            tbody.querySelectorAll('.edit-product-btn').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    const p = DB.getState().products.find((x) => Number(x.id) === Number(btn.dataset.id));
-                    if (!p) return;
-                    document.getElementById('prodEditId').value = p.id;
-                    document.getElementById('prodName').value = p.name;
-                    document.getElementById('prodCategory').value = p.category;
-                    document.getElementById('prodPrice').value = p.price;
-                    document.getElementById('prodStock').value = p.stock_qty;
-                    document.getElementById('prodImage').value = p.image_url || '';
-                    document.getElementById('prodDesc').value = p.description;
-                    document.getElementById('prodFormTitle').textContent = 'Edit Product';
-                });
-            });
-
-            tbody.querySelectorAll('.delete-product-btn').forEach((btn) => {
-                btn.addEventListener('click', async () => {
-                    await DB.apiPost('admin_delete_product', { id: Number(btn.dataset.id) });
-                    await refreshAndRender();
-                    showToast('Product removed.', 'info');
-                });
-            });
-        }
-
-        function renderServicesTable(state) {
-            const tbody = document.getElementById('adminServicesBody');
-            if (!tbody) return;
-            tbody.innerHTML = state.services.map((s) => `
-                <tr>
-                    <td><strong>${esc(s.title)}</strong></td>
-                    <td><span class="badge badge-approved">${esc(s.category)}</span></td>
-                    <td class="accent"><strong>${DB.formatLKR(s.base_price)}</strong></td>
-                    <td>${esc(s.duration_hours)} hrs</td>
-                    <td>
-                        <button type="button" class="btn btn-sm btn-outline edit-service-btn" data-id="${s.id}">Edit</button>
-                        <button type="button" class="btn btn-sm btn-danger-outline delete-service-btn" data-id="${s.id}">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                    </td>
-                </tr>
-            `).join('');
-
-            tbody.querySelectorAll('.edit-service-btn').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    const s = DB.getState().services.find((x) => Number(x.id) === Number(btn.dataset.id));
-                    if (!s) return;
-                    document.getElementById('srvEditId').value = s.id;
-                    document.getElementById('srvTitle').value = s.title;
-                    document.getElementById('srvCategory').value = s.category;
-                    document.getElementById('srvPrice').value = s.base_price;
-                    document.getElementById('srvHours').value = s.duration_hours;
-                    document.getElementById('srvDesc').value = s.description;
-                    document.getElementById('srvFormTitle').textContent = 'Edit Service';
-                });
-            });
-
-            tbody.querySelectorAll('.delete-service-btn').forEach((btn) => {
-                btn.addEventListener('click', async () => {
-                    await DB.apiPost('admin_delete_service', { id: Number(btn.dataset.id) });
-                    await refreshAndRender();
-                    showToast('Service deleted.', 'info');
-                });
-            });
-        }
-
-        function renderOrdersTable(state) {
-            const tbody = document.getElementById('adminOrdersBody');
-            if (!tbody) return;
-            const orderStatuses = ['Pending', 'Slip Verified', 'Packed', 'Dispatched', 'Delivered', 'Cancelled'];
-
-            tbody.innerHTML = state.orders.map((o) => `
-                <tr>
-                    <td><strong>${esc(o.order_code)}</strong><br><small class="muted-text">${esc(o.created_at)}</small></td>
-                    <td>${esc(o.customer_name)}<br><small class="muted-text">${esc(o.customer_phone)}</small></td>
-                    <td>${(o.items || []).map((i) => `${esc(i.product_name)} x${i.quantity}`).join('<br>')}</td>
-                    <td class="accent"><strong>${DB.formatLKR(o.total_amount)}</strong></td>
-                    <td>
-                        ${esc(o.payment_method)}
-                        ${o.slip_image ? `<br><button type="button" class="btn btn-sm btn-outline view-slip-btn" data-slip="${esc(o.slip_image)}" style="margin-top:4px;">View Slip</button>` : ''}
-                    </td>
-                    <td>
-                        <select class="form-control admin-order-status" data-id="${o.id}" style="padding:6px 10px; min-width:155px;">
-                            ${orderStatuses.map((st) => `<option value="${esc(st)}" ${o.order_status === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
-                        </select>
-                    </td>
-                </tr>
-            `).join('');
-
-            tbody.querySelectorAll('.admin-order-status').forEach((sel) => {
-                sel.addEventListener('change', async () => {
-                    const res = await DB.apiPost('admin_order_status', {
-                        id: Number(sel.dataset.id),
-                        order_status: sel.value,
-                    });
-                    if (res.ok) {
-                        await refreshAndRender();
-                        showToast(`Order marked ${sel.value}`, 'success');
-                    }
-                });
-            });
-
-            tbody.querySelectorAll('.view-slip-btn').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    const modal = document.getElementById('slipModal');
-                    const img = document.getElementById('slipModalImg');
-                    if (img) img.src = btn.dataset.slip;
-                    if (modal) modal.classList.add('open');
-                });
-            });
-        }
-
-        function renderGalleryTable(state) {
-            const tbody = document.getElementById('adminGalleryBody');
-            if (!tbody) return;
-            tbody.innerHTML = state.gallery.map((g) => `
-                <tr>
-                    <td><img src="${esc(g.before_image)}" alt="Before" style="width:64px; height:42px; object-fit:cover; border-radius:4px;"></td>
-                    <td><img src="${esc(g.after_image)}" alt="After" style="width:64px; height:42px; object-fit:cover; border-radius:4px;"></td>
-                    <td><strong>${esc(g.title)}</strong></td>
-                    <td>${esc(g.vehicle_name)}</td>
-                    <td>
-                        <button type="button" class="btn btn-sm btn-danger-outline delete-gallery-btn" data-id="${g.id}">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                    </td>
-                </tr>
-            `).join('');
-
-            tbody.querySelectorAll('.delete-gallery-btn').forEach((btn) => {
-                btn.addEventListener('click', async () => {
-                    await DB.apiPost('admin_delete_gallery', { id: Number(btn.dataset.id) });
-                    await refreshAndRender();
-                    showToast('Gallery item deleted.', 'info');
-                });
-            });
-        }
-
-        document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                activeTab = btn.dataset.tab;
-                document.querySelectorAll('.admin-tab-btn').forEach((b) => {
-                    b.classList.toggle('btn-primary', b.dataset.tab === activeTab);
-                    b.classList.toggle('btn-outline', b.dataset.tab !== activeTab);
-                });
-                document.querySelectorAll('.admin-tab-panel').forEach((panel) => {
-                    panel.style.display = panel.dataset.panel === activeTab ? 'block' : 'none';
-                });
-            });
-        });
-
-        const prodForm = document.getElementById('adminProductForm');
-        if (prodForm) {
-            prodForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                await DB.apiPost('admin_save_product', {
-                    id: Number(document.getElementById('prodEditId').value || 0),
-                    name: document.getElementById('prodName').value.trim(),
-                    category: document.getElementById('prodCategory').value,
-                    price: Number(document.getElementById('prodPrice').value),
-                    stock_qty: Number(document.getElementById('prodStock').value),
-                    image_url: document.getElementById('prodImage').value.trim() || 'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=800&q=80',
-                    description: document.getElementById('prodDesc').value.trim(),
-                });
-                prodForm.reset();
-                document.getElementById('prodEditId').value = '';
-                document.getElementById('prodFormTitle').textContent = 'Add New Product';
-                await refreshAndRender();
-                showToast('Product saved to MySQL.', 'success');
-            });
-        }
-
-        const srvForm = document.getElementById('adminServiceForm');
-        if (srvForm) {
-            srvForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                await DB.apiPost('admin_save_service', {
-                    id: Number(document.getElementById('srvEditId').value || 0),
-                    title: document.getElementById('srvTitle').value.trim(),
-                    category: document.getElementById('srvCategory').value,
-                    base_price: Number(document.getElementById('srvPrice').value),
-                    duration_hours: Number(document.getElementById('srvHours').value),
-                    description: document.getElementById('srvDesc').value.trim(),
-                });
-                srvForm.reset();
-                document.getElementById('srvEditId').value = '';
-                document.getElementById('srvFormTitle').textContent = 'Add New Service';
-                await refreshAndRender();
-                showToast('Service saved to MySQL.', 'success');
-            });
-        }
-
-        const galForm = document.getElementById('adminGalleryForm');
-        if (galForm) {
-            galForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                await DB.apiPost('admin_save_gallery', {
-                    title: document.getElementById('galTitle').value.trim(),
-                    vehicle_name: document.getElementById('galVehicle').value.trim(),
-                    before_image: document.getElementById('galBefore').value.trim(),
-                    after_image: document.getElementById('galAfter').value.trim(),
-                    description: document.getElementById('galDesc').value.trim(),
-                });
-                galForm.reset();
-                await refreshAndRender();
-                showToast('Gallery item saved to MySQL.', 'success');
-            });
-        }
-
-        const prodFile = document.getElementById('prodImageFile');
-        if (prodFile) {
-            prodFile.addEventListener('change', (e) => {
-                const file = e.target.files[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    document.getElementById('prodImage').value = ev.target.result;
-                };
-                reader.readAsDataURL(file);
-            });
-        }
-
-        const resetBtn = document.getElementById('resetDemoDataBtn');
-        if (resetBtn) {
-            resetBtn.addEventListener('click', async () => {
-                await DB.apiPost('admin_reset_demo');
-                DB.clearCart();
-                updateCartBadge();
-                await refreshAndRender();
-                showToast('MySQL demo data reset.', 'info');
-            });
-        }
-
-        const slipModal = document.getElementById('slipModal');
-        const closeSlipBtn = document.getElementById('closeSlipModalBtn');
-        if (closeSlipBtn && slipModal) {
-            closeSlipBtn.addEventListener('click', () => slipModal.classList.remove('open'));
-            slipModal.addEventListener('click', (e) => {
-                if (e.target === slipModal) slipModal.classList.remove('open');
-            });
-        }
-
-        renderAll();
     }
 
     window.ModZoneUI = {

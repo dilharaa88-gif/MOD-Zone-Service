@@ -55,6 +55,7 @@ try {
 
         case 'create_booking':
             requireMethod('POST');
+            requireLogin();
             handleCreateBooking($pdo, $input);
             break;
 
@@ -76,58 +77,65 @@ try {
 
         case 'create_order':
             requireMethod('POST');
+            requireLogin();
             handleCreateOrder($pdo, $input);
             break;
 
         case 'admin_booking_status':
-            requireAdminOrMod();
+            requirePermission('bookings');
             handleAdminBookingStatus($pdo, $input);
             break;
 
         case 'admin_delete_booking':
-            requireAdminOrMod();
+            requirePermission('bookings.delete');
             handleAdminDeleteBooking($pdo, $input);
             break;
 
         case 'admin_save_product':
-            requireAdminOrMod();
+            requirePermission('products');
             handleAdminSaveProduct($pdo, $input);
             break;
 
         case 'admin_delete_product':
-            requireAdminOrMod();
+            requirePermission('products');
             handleAdminDeleteProduct($pdo, $input);
             break;
 
         case 'admin_save_service':
-            requireAdminOrMod();
+            requirePermission('services');
             handleAdminSaveService($pdo, $input);
             break;
 
         case 'admin_delete_service':
-            requireAdminOrMod();
+            requirePermission('services');
             handleAdminDeleteService($pdo, $input);
             break;
 
         case 'admin_order_status':
-            requireAdminOrMod();
+            requirePermission('orders');
             handleAdminOrderStatus($pdo, $input);
             break;
 
         case 'admin_save_gallery':
-            requireAdminOrMod();
+            requirePermission('gallery');
             handleAdminSaveGallery($pdo, $input);
             break;
 
         case 'admin_delete_gallery':
-            requireAdminOrMod();
+            requirePermission('gallery');
             handleAdminDeleteGallery($pdo, $input);
             break;
 
+        case 'admin_set_user_role':
+            requireMethod('POST');
+            requirePermission('users');
+            handleAdminSetUserRole($pdo, $input);
+            break;
+
         case 'admin_reset_demo':
-            requireAdminOrMod();
+            requirePermission('demo.reset');
             resetDemoData($pdo);
-            jsonOut(['ok' => true, 'message' => 'Demo data reset in MySQL.']);
+            jsonOut(['ok' => true, 'message' => 'Demo data reset.']);
             break;
 
         default:
@@ -154,16 +162,63 @@ function requireMethod(string $expected): void
     }
 }
 
+/**
+ * The signed-in user, re-read from MySQL on each request so that a role change
+ * or a deactivated account takes effect immediately, without a new login.
+ */
 function currentSessionUser(): ?array
 {
-    return $_SESSION['user'] ?? null;
+    if (empty($_SESSION['user']['id'])) {
+        return null;
+    }
+
+    static $user = null;
+    if ($user === null) {
+        $stmt = getDB()->prepare(
+            "SELECT u.id, u.full_name AS name, u.email, u.phone, r.role_name AS role
+             FROM users u
+             INNER JOIN roles r ON u.role_id = r.id
+             WHERE u.id = ? AND u.is_active = 1"
+        );
+        $stmt->execute([$_SESSION['user']['id']]);
+        $user = $stmt->fetch() ?: null;
+        if ($user === null) {
+            unset($_SESSION['user']);
+            return null;
+        }
+        $user['id'] = (int)$user['id'];
+        $_SESSION['user'] = $user;
+    }
+    return $user;
 }
 
-function requireAdminOrMod(): array
+/** Permissions of a user's role, from config/permissions.php. */
+function userPermissions(?array $user): array
+{
+    static $roles = null;
+    $roles ??= require __DIR__ . '/config/permissions.php';
+    return $user ? array_values($roles[$user['role']] ?? []) : [];
+}
+
+function userCan(?array $user, string $permission): bool
+{
+    return in_array($permission, userPermissions($user), true);
+}
+
+function requireLogin(): array
 {
     $user = currentSessionUser();
-    if (!$user || !in_array($user['role'] ?? '', ['admin', 'moderator'], true)) {
-        jsonOut(['ok' => false, 'message' => 'Unauthorized: Admin or Moderator access required.'], 403);
+    if (!$user) {
+        jsonOut(['ok' => false, 'message' => 'Please sign in first.'], 401);
+    }
+    return $user;
+}
+
+function requirePermission(string $permission): array
+{
+    $user = requireLogin();
+    if (!userCan($user, $permission)) {
+        jsonOut(['ok' => false, 'message' => 'Your role does not have permission to do this.'], 403);
     }
     return $user;
 }
@@ -189,7 +244,7 @@ function handleBootstrap(PDO $pdo): void
     if ($user) {
         $isStaff = in_array($user['role'], ['admin', 'moderator'], true);
         if ($isStaff) {
-            $bookings = $pdo->query(
+            $bookings = !userCan($user, 'bookings') ? [] : $pdo->query(
                 "SELECT b.*, COALESCE(u.full_name, b.guest_name, 'Guest Driver') AS customer_name, s.title AS service_title
                  FROM bookings b
                  LEFT JOIN users u ON b.user_id = u.id
@@ -197,7 +252,7 @@ function handleBootstrap(PDO $pdo): void
                  ORDER BY b.id DESC"
             )->fetchAll();
 
-            $orders = $pdo->query(
+            $orders = !userCan($user, 'orders') ? [] : $pdo->query(
                 "SELECT o.*, COALESCE(u.full_name, o.guest_name, 'Guest') AS customer_name,
                         COALESCE(u.phone, o.guest_phone, '') AS customer_phone
                  FROM orders o
@@ -238,8 +293,20 @@ function handleBootstrap(PDO $pdo): void
         }
     }
 
+    $users = [];
+    if (userCan($user, 'users')) {
+        $users = $pdo->query(
+            "SELECT u.id, u.full_name, u.email, u.phone, u.is_active, u.created_at, r.role_name
+             FROM users u
+             INNER JOIN roles r ON u.role_id = r.id
+             ORDER BY r.id ASC, u.full_name ASC"
+        )->fetchAll();
+    }
+
     jsonOut([
         'ok'        => true,
+        'permissions' => userPermissions($user),
+        'users'     => $users,
         'services'  => $services,
         'products'  => $products,
         'gallery'   => $gallery,
@@ -631,6 +698,30 @@ function handleAdminBookingStatus(PDO $pdo, array $input): void
     );
     $log->execute([$id, $user['id'], $oldStatus, $status]);
 
+    jsonOut(['ok' => true]);
+}
+
+function handleAdminSetUserRole(PDO $pdo, array $input): void
+{
+    $id   = (int)($input['id'] ?? 0);
+    $role = trim($input['role'] ?? '');
+
+    // Also guarantees that at least one admin always remains.
+    if ($id === currentSessionUser()['id']) {
+        jsonOut(['ok' => false, 'message' => 'You cannot change your own role.'], 400);
+    }
+
+    $roleStmt = $pdo->prepare("SELECT id FROM roles WHERE role_name = ?");
+    $roleStmt->execute([$role]);
+    $roleId = $roleStmt->fetchColumn();
+    $userStmt = $pdo->prepare("SELECT COUNT(*) FROM users WHERE id = ?");
+    $userStmt->execute([$id]);
+    if ($roleId === false || (int)$userStmt->fetchColumn() === 0) {
+        jsonOut(['ok' => false, 'message' => 'Invalid user or role.'], 400);
+    }
+
+    $upd = $pdo->prepare("UPDATE users SET role_id = ? WHERE id = ?");
+    $upd->execute([$roleId, $id]);
     jsonOut(['ok' => true]);
 }
 

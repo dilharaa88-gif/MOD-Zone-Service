@@ -1,0 +1,211 @@
+# MOD Zone
+
+Car service booking, parts shop and live job tracker.
+Built with HTML, CSS, JavaScript, PHP and MySQL.
+
+Run every command from the project folder (MOD-Zone-Service), in Git Bash or
+the VS Code terminal.
+
+
+## What you need
+
+- XAMPP (PHP 8.1 or newer, and MySQL/MariaDB)
+- Git
+
+Check that PHP and MySQL work in your terminal:
+
+```
+php -v
+mysql --version
+```
+
+If a command is not found, add these folders to your Windows PATH and open a
+new terminal (change the path if XAMPP is installed somewhere else):
+
+```
+C:\xampp\php
+C:\xampp\mysql\bin
+```
+
+
+## First-time setup
+
+1. Download the project:
+
+```
+git clone https://github.com/dilharaa88-gif/MOD-Zone-Service.git
+cd MOD-Zone-Service
+```
+
+2. Open the XAMPP Control Panel and start MySQL.
+
+3. Create your .env file:
+
+```
+cp .env.example .env
+```
+
+4. Open .env and fill in every value except DB_PASS, which can stay empty.
+   These are the XAMPP defaults:
+
+```
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_NAME=mod_zone
+DB_USER=root
+DB_PASS=
+DB_CHARSET=utf8mb4
+```
+
+5. Create the database and tables:
+
+```
+mysql -u root -e "source database/schema.sql"
+```
+
+6. Run the migrations:
+
+```
+php database/migrate.php
+```
+
+7. Start the site:
+
+```
+php -S localhost:8000 -t mod_zone
+```
+
+8. Open http://localhost:8000 in your browser. Demo data is added on the first
+   visit.
+
+If your MySQL user has a password, add -p to the mysql commands:
+mysql -u root -p -e "source database/schema.sql"
+
+
+## Every day
+
+Start MySQL in XAMPP, then:
+
+```
+git pull
+php database/migrate.php
+php -S localhost:8000 -t mod_zone
+```
+
+Press Ctrl+C to stop the site.
+
+
+## Demo logins (local testing only)
+
+| Role     | Email             | Password |
+|----------|-------------------|----------|
+| Admin    | admin@modzone.lk  | admin123 |
+| Customer | kasun@example.com | user123  |
+
+Admin dashboard: http://localhost:8000/admin.html
+
+
+## Customers
+
+Anyone can browse the services, shop, gallery and tracker. Customers must log in
+to add parts to the cart, place an order or book a service.
+
+
+## Roles and permissions
+
+| Area                                 | Admin | Moderator |
+|--------------------------------------|-------|-----------|
+| Dashboard, Bookings, Orders, Gallery | Yes   | Yes       |
+| Delete bookings                      | Yes   | No        |
+| Parts revenue on the dashboard       | Yes   | No        |
+| Parts Inventory, Services            | Yes   | No        |
+| Users (change roles)                 | Yes   | No        |
+| Reset demo data                      | Yes   | No        |
+
+- To make someone a moderator: they register on the site, then an admin opens
+  Users in the dashboard and changes their role.
+- To change what a role can do: edit mod_zone/config/permissions.php and refresh
+  the page.
+
+
+## Migrations (changing the database)
+
+Run all new migrations:
+
+```
+php database/migrate.php
+```
+
+See which have run, without changing anything:
+
+```
+php database/migrate.php --status
+```
+
+To add a column:
+
+1. Create a new file in database/migration/ using the next number, for example
+   002_add_colour_to_products.sql
+
+2. Write the SQL:
+
+```
+ALTER TABLE products
+    ADD COLUMN IF NOT EXISTS colour VARCHAR(50) NULL;
+```
+
+3. Run php database/migrate.php
+
+4. Commit the file so the rest of the team gets it.
+
+Rules:
+
+- File names start with a number and end with .sql
+- Do not edit or rename a file after it has run. Add a new one instead.
+- Each file runs once per database. If one fails, fix it and run the command
+  again.
+
+
+## Back up and restore
+
+Back up:
+
+```
+mysqldump -u root mod_zone --result-file=backup.sql
+```
+
+Restore (this replaces your current tables with the backup):
+
+```
+mysql -u root mod_zone -e "source backup.sql"
+```
+
+Do not commit backup.sql. It contains customer data.
+
+
+## Common problems
+
+| Problem | Fix |
+|---|---|
+| .env file not found | Run: cp .env.example .env |
+| DB_HOST is missing in the .env file | Fill in the values from setup step 4 |
+| Connection refused | Start MySQL in XAMPP |
+| Access denied for user | Check DB_USER and DB_PASS in .env |
+| Unknown database, or table doesn't exist | Run setup steps 5 and 6 |
+| Could not open input file | Go to the project folder first |
+| A different site opens, or the port is in use | Use another port: php -S localhost:8001 -t mod_zone |
+| Pages open but show no data | Open the site with the php -S command, not Live Server or by double-clicking the HTML file |
+
+
+## Project folders
+
+```
+database/schema.sql     Creates the database and tables
+database/migration/     Database changes, in order
+database/migrate.php    Runs the migrations
+mod_zone/               The website
+mod_zone/api.php        API used by the pages
+mod_zone/config/db.php  Database connection (reads .env)
+mod_zone/assets/        CSS, JavaScript and uploads
+.env                    Your own database login (never commit this)
+```
