@@ -155,10 +155,58 @@
                     </label>
                 </div>
                 <div class="filters" id="productFilters" role="group" aria-label="Category"></div>
+                <div class="filters" id="productSubFilters" role="group" aria-label="Sub-category" hidden></div>
                 <div class="table-wrap">
                     <table class="table">
-                        <thead><tr><th>Part</th><th>Category</th><th class="num">Price</th><th>Stock</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                        <thead><tr><th>Part</th><th>Category</th><th>Sub-category</th><th class="num">Price</th><th>Stock</th><th><span class="sr-only">Actions</span></th></tr></thead>
                         <tbody id="productRows"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Categories -->
+            <section class="page" data-panel="categories" hidden>
+                <header class="page-head">
+                    <div>
+                        <h1>Categories</h1>
+                        <p>Organize parts into top-level categories.</p>
+                    </div>
+                    <button type="button" class="button button-primary" data-action="edit-category"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add category</button>
+                </header>
+                <div class="toolbar">
+                    <label class="search">
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        <input type="search" data-search="categories" placeholder="Search categories" aria-label="Search categories">
+                    </label>
+                </div>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th>Category</th><th>Description</th><th>Sub-categories</th><th>Parts</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                        <tbody id="categoryRows"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Sub Categories -->
+            <section class="page" data-panel="subcategories" hidden>
+                <header class="page-head">
+                    <div>
+                        <h1>Sub Categories</h1>
+                        <p>Create sub-categories under each part category.</p>
+                    </div>
+                    <button type="button" class="button button-primary" data-action="edit-subcategory"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add sub-category</button>
+                </header>
+                <div class="toolbar">
+                    <label class="search">
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        <input type="search" data-search="subcategories" placeholder="Search sub-categories" aria-label="Search sub-categories">
+                    </label>
+                </div>
+                <div class="filters" id="subCategoryFilters" role="group" aria-label="Filter by category"></div>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th>Sub-category</th><th>Parent Category</th><th>Description</th><th>Parts</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                        <tbody id="subCategoryRows"></tbody>
                     </table>
                 </div>
             </section>
@@ -248,11 +296,14 @@
                     <input type="text" name="image_url" placeholder="https://">
                 </label>
                 <label class="field">Name<input type="text" name="name" maxlength="180" required></label>
-                <label class="field">Category
-                    <select name="category" required>
-                        <option>Spoilers</option><option>Wheels</option><option>Lighting</option><option>Oils</option><option>Detailing Kits</option><option>Other</option>
-                    </select>
-                </label>
+                <div class="field-pair">
+                    <label class="field">Category
+                        <select name="category_id" id="productCategorySelect" required></select>
+                    </label>
+                    <label class="field">Sub Category
+                        <select name="sub_category_id" id="productSubCategorySelect"></select>
+                    </label>
+                </div>
                 <div class="field-pair">
                     <label class="field">Price (LKR)<input type="number" name="price" min="0" step="0.01" inputmode="decimal" required></label>
                     <label class="field">In stock<input type="number" name="stock_qty" min="0" step="1" inputmode="numeric" required></label>
@@ -260,6 +311,33 @@
                 <label class="field">Description<textarea name="description" rows="4" required></textarea></label>
             </div>
             <div class="drawer-foot"><button type="button" class="button" data-close>Cancel</button><button type="submit" class="button button-primary">Save part</button></div>
+        </form>
+    </dialog>
+
+    <dialog class="drawer" id="categoryDrawer" aria-labelledby="categoryDrawerTitle">
+        <form id="categoryForm">
+            <div class="drawer-head"><h2 id="categoryDrawerTitle"></h2><button type="button" class="icon-button" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="drawer-body">
+                <input type="hidden" name="id">
+                <label class="field">Category Name<input type="text" name="name" maxlength="100" placeholder="e.g. Exhausts" required></label>
+                <label class="field">Description<textarea name="description" rows="3" maxlength="255" placeholder="Short description of this category"></textarea></label>
+            </div>
+            <div class="drawer-foot"><button type="button" class="button" data-close>Cancel</button><button type="submit" class="button button-primary">Save category</button></div>
+        </form>
+    </dialog>
+
+    <dialog class="drawer" id="subCategoryDrawer" aria-labelledby="subCategoryDrawerTitle">
+        <form id="subCategoryForm">
+            <div class="drawer-head"><h2 id="subCategoryDrawerTitle"></h2><button type="button" class="icon-button" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="drawer-body">
+                <input type="hidden" name="id">
+                <label class="field">Parent Category
+                    <select name="category_id" id="subCategoryParentSelect" required></select>
+                </label>
+                <label class="field">Sub-category Name<input type="text" name="name" maxlength="100" placeholder="e.g. Carbon Wings" required></label>
+                <label class="field">Description<textarea name="description" rows="3" maxlength="255" placeholder="Short description of this sub-category"></textarea></label>
+            </div>
+            <div class="drawer-foot"><button type="button" class="button" data-close>Cancel</button><button type="submit" class="button button-primary">Save sub-category</button></div>
         </form>
     </dialog>
 

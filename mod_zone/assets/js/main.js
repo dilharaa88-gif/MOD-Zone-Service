@@ -728,7 +728,11 @@
        4. Parts & Accessories Shop (shop.html)
        ======================================================================== */
     function initShopPage() {
-        const categories = ['All', 'Spoilers', 'Wheels', 'Lighting', 'Oils', 'Detailing Kits', 'Other'];
+        const state = DB.getState();
+        const catNames = state.categories && state.categories.length
+            ? state.categories.map((c) => c.name)
+            : [...new Set(state.products.map((p) => p.category_name || p.category))];
+        const categories = ['All', ...catNames];
         const params = new URLSearchParams(window.location.search);
         let activeCat = params.get('category') || 'All';
         if (!categories.includes(activeCat)) activeCat = 'All';
@@ -763,11 +767,14 @@
             const q = searchQuery.trim().toLowerCase();
 
             const filtered = products.filter((p) => {
-                const catMatch = activeCat === 'All' || p.category === activeCat;
+                const pCat = p.category_name || p.category;
+                const pSub = p.sub_category_name || '';
+                const catMatch = activeCat === 'All' || pCat === activeCat;
                 const searchMatch = !q ||
                     p.name.toLowerCase().includes(q) ||
                     (p.description || '').toLowerCase().includes(q) ||
-                    p.category.toLowerCase().includes(q);
+                    pCat.toLowerCase().includes(q) ||
+                    pSub.toLowerCase().includes(q);
                 return catMatch && searchMatch;
             });
 
@@ -790,11 +797,13 @@
                     stockBadge = `<span class="media-stock-badge badge-pending">Low Stock (${stock})</span>`;
                 }
 
+                const pCat = p.category_name || p.category;
+                const pSub = p.sub_category_name ? ` / ${p.sub_category_name}` : '';
                 return `
                     <article class="media-card">
                         <div class="media-thumb">
                             <img src="${esc(p.image_url)}" alt="${esc(p.name)}">
-                            <span class="media-badge">${esc(p.category)}</span>
+                            <span class="media-badge">${esc(pCat)}${esc(pSub)}</span>
                             ${stockBadge}
                         </div>
                         <div class="media-body">

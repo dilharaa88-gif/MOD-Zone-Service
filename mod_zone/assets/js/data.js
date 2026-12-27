@@ -11,6 +11,8 @@
 
     let state = {
         services: [],
+        categories: [],
+        subCategories: [],
         products: [],
         gallery: [],
         timeSlots: ['09:00 AM', '11:00 AM', '01:00 PM', '03:00 PM', '05:00 PM', '06:30 PM'],
@@ -101,6 +103,8 @@
             if (data && data.ok) {
                 state = {
                     services: data.services || [],
+                    categories: data.categories || [],
+                    subCategories: data.sub_categories || [],
                     products: data.products || [],
                     gallery: data.gallery || [],
                     timeSlots: data.timeSlots || state.timeSlots,

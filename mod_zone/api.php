@@ -12,6 +12,7 @@ require_once __DIR__ . '/config/db.php';
 try {
     $pdo = getDB();
     ensureDemoDataSeeded($pdo);
+    ensureCategorySchema($pdo);
 } catch (Throwable $e) {
     http_response_code(500);
     echo json_encode([
@@ -99,6 +100,26 @@ try {
         case 'admin_delete_product':
             requirePermission('products');
             handleAdminDeleteProduct($pdo, $input);
+            break;
+
+        case 'admin_save_category':
+            requirePermission('categories');
+            handleAdminSaveCategory($pdo, $input);
+            break;
+
+        case 'admin_delete_category':
+            requirePermission('categories');
+            handleAdminDeleteCategory($pdo, $input);
+            break;
+
+        case 'admin_save_subcategory':
+            requirePermission('subcategories');
+            handleAdminSaveSubCategory($pdo, $input);
+            break;
+
+        case 'admin_delete_subcategory':
+            requirePermission('subcategories');
+            handleAdminDeleteSubCategory($pdo, $input);
             break;
 
         case 'admin_save_service':
@@ -233,10 +254,25 @@ function getTimeSlots(): array
 // ============================================================================
 function handleBootstrap(PDO $pdo): void
 {
-    $services = $pdo->query("SELECT * FROM services WHERE is_active = 1 ORDER BY id ASC")->fetchAll();
-    $products = $pdo->query("SELECT * FROM products ORDER BY id ASC")->fetchAll();
-    $gallery  = $pdo->query("SELECT * FROM gallery ORDER BY id DESC")->fetchAll();
-    $user     = currentSessionUser();
+    $services      = $pdo->query("SELECT * FROM services WHERE is_active = 1 ORDER BY id ASC")->fetchAll();
+    $categories    = $pdo->query("SELECT * FROM categories ORDER BY name ASC")->fetchAll();
+    $subCategories = $pdo->query(
+        "SELECT sc.*, c.name AS category_name
+         FROM sub_categories sc
+         INNER JOIN categories c ON sc.category_id = c.id
+         ORDER BY c.name ASC, sc.name ASC"
+    )->fetchAll();
+    $products      = $pdo->query(
+        "SELECT p.*,
+                COALESCE(c.name, p.category) AS category_name,
+                COALESCE(sc.name, '') AS sub_category_name
+         FROM products p
+         LEFT JOIN categories c ON p.category_id = c.id
+         LEFT JOIN sub_categories sc ON p.sub_category_id = sc.id
+         ORDER BY p.id ASC"
+    )->fetchAll();
+    $gallery       = $pdo->query("SELECT * FROM gallery ORDER BY id DESC")->fetchAll();
+    $user          = currentSessionUser();
 
     $bookings = [];
     $orders   = [];
@@ -304,11 +340,13 @@ function handleBootstrap(PDO $pdo): void
     }
 
     jsonOut([
-        'ok'        => true,
-        'permissions' => userPermissions($user),
-        'users'     => $users,
-        'services'  => $services,
-        'products'  => $products,
+        'ok'             => true,
+        'permissions'    => userPermissions($user),
+        'users'          => $users,
+        'services'       => $services,
+        'categories'     => $categories,
+        'sub_categories' => $subCategories,
+        'products'       => $products,
         'gallery'   => $gallery,
         'timeSlots' => getTimeSlots(),
         'user'      => $user,
@@ -735,16 +773,38 @@ function handleAdminDeleteBooking(PDO $pdo, array $input): void
 
 function handleAdminSaveProduct(PDO $pdo, array $input): void
 {
-    $id    = (int)($input['id'] ?? 0);
-    $name  = trim($input['name'] ?? '');
-    $cat   = trim($input['category'] ?? 'Other');
-    $price = (float)($input['price'] ?? 0);
-    $stock = (int)($input['stock_qty'] ?? 0);
-    $desc  = trim($input['description'] ?? '');
-    $img   = trim($input['image_url'] ?? '');
+    $id            = (int)($input['id'] ?? 0);
+    $name          = trim($input['name'] ?? '');
+    $categoryId    = (int)($input['category_id'] ?? 0);
+    $subCategoryId = (int)($input['sub_category_id'] ?? 0);
+    $price         = (float)($input['price'] ?? 0);
+    $stock         = (int)($input['stock_qty'] ?? 0);
+    $desc          = trim($input['description'] ?? '');
+    $img           = trim($input['image_url'] ?? '');
 
-    $allowedCats = ['Spoilers', 'Wheels', 'Lighting', 'Oils', 'Detailing Kits', 'Other'];
-    if (!in_array($cat, $allowedCats, true)) $cat = 'Other';
+    $catName = trim($input['category'] ?? 'Other');
+    if ($categoryId > 0) {
+        $cStmt = $pdo->prepare("SELECT id, name FROM categories WHERE id = ?");
+        $cStmt->execute([$categoryId]);
+        $catRow = $cStmt->fetch();
+        if (!$catRow) {
+            jsonOut(['ok' => false, 'message' => 'Selected category does not exist.'], 400);
+        }
+        $catName = $catRow['name'];
+    } else {
+        $categoryId = null;
+    }
+
+    if ($subCategoryId > 0) {
+        $scStmt = $pdo->prepare("SELECT id, category_id FROM sub_categories WHERE id = ?");
+        $scStmt->execute([$subCategoryId]);
+        $scRow = $scStmt->fetch();
+        if (!$scRow || ($categoryId !== null && (int)$scRow['category_id'] !== $categoryId)) {
+            jsonOut(['ok' => false, 'message' => 'Selected sub-category does not match the category.'], 400);
+        }
+    } else {
+        $subCategoryId = null;
+    }
 
     if (strpos($img, 'data:image/') === 0) {
         $saved = saveBase64Image($img, 'products');
@@ -753,15 +813,88 @@ function handleAdminSaveProduct(PDO $pdo, array $input): void
 
     if ($id > 0) {
         $stmt = $pdo->prepare(
-            "UPDATE products SET name = ?, category = ?, price = ?, stock_qty = ?, description = ?, image_url = ? WHERE id = ?"
+            "UPDATE products
+             SET name = ?, category = ?, category_id = ?, sub_category_id = ?, price = ?, stock_qty = ?, description = ?, image_url = ?
+             WHERE id = ?"
         );
-        $stmt->execute([$name, $cat, $price, $stock, $desc, $img, $id]);
+        $stmt->execute([$name, $catName, $categoryId, $subCategoryId, $price, $stock, $desc, $img, $id]);
     } else {
         $stmt = $pdo->prepare(
-            "INSERT INTO products (name, category, price, stock_qty, description, image_url) VALUES (?, ?, ?, ?, ?, ?)"
+            "INSERT INTO products (name, category, category_id, sub_category_id, price, stock_qty, description, image_url)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         );
-        $stmt->execute([$name, $cat, $price, $stock, $desc, $img]);
+        $stmt->execute([$name, $catName, $categoryId, $subCategoryId, $price, $stock, $desc, $img]);
     }
+    jsonOut(['ok' => true]);
+}
+
+function handleAdminSaveCategory(PDO $pdo, array $input): void
+{
+    $id   = (int)($input['id'] ?? 0);
+    $name = trim($input['name'] ?? '');
+    $desc = trim($input['description'] ?? '');
+
+    if ($name === '') {
+        jsonOut(['ok' => false, 'message' => 'Category name is required.'], 400);
+    }
+
+    $dup = $pdo->prepare("SELECT id FROM categories WHERE LOWER(name) = LOWER(?) AND id != ?");
+    $dup->execute([$name, $id]);
+    if ($dup->fetchColumn()) {
+        jsonOut(['ok' => false, 'message' => 'A category with this name already exists.'], 409);
+    }
+
+    if ($id > 0) {
+        $stmt = $pdo->prepare("UPDATE categories SET name = ?, description = ? WHERE id = ?");
+        $stmt->execute([$name, $desc !== '' ? $desc : null, $id]);
+        $pdo->prepare("UPDATE products SET category = ? WHERE category_id = ?")->execute([$name, $id]);
+    } else {
+        $stmt = $pdo->prepare("INSERT INTO categories (name, description) VALUES (?, ?)");
+        $stmt->execute([$name, $desc !== '' ? $desc : null]);
+    }
+    jsonOut(['ok' => true]);
+}
+
+function handleAdminDeleteCategory(PDO $pdo, array $input): void
+{
+    $id = (int)($input['id'] ?? 0);
+    $stmt = $pdo->prepare("DELETE FROM categories WHERE id = ?");
+    $stmt->execute([$id]);
+    jsonOut(['ok' => true]);
+}
+
+function handleAdminSaveSubCategory(PDO $pdo, array $input): void
+{
+    $id         = (int)($input['id'] ?? 0);
+    $categoryId = (int)($input['category_id'] ?? 0);
+    $name       = trim($input['name'] ?? '');
+    $desc       = trim($input['description'] ?? '');
+
+    if ($categoryId <= 0 || $name === '') {
+        jsonOut(['ok' => false, 'message' => 'Parent category and sub-category name are required.'], 400);
+    }
+
+    $dup = $pdo->prepare("SELECT id FROM sub_categories WHERE category_id = ? AND LOWER(name) = LOWER(?) AND id != ?");
+    $dup->execute([$categoryId, $name, $id]);
+    if ($dup->fetchColumn()) {
+        jsonOut(['ok' => false, 'message' => 'This sub-category already exists under the selected category.'], 409);
+    }
+
+    if ($id > 0) {
+        $stmt = $pdo->prepare("UPDATE sub_categories SET category_id = ?, name = ?, description = ? WHERE id = ?");
+        $stmt->execute([$categoryId, $name, $desc !== '' ? $desc : null, $id]);
+    } else {
+        $stmt = $pdo->prepare("INSERT INTO sub_categories (category_id, name, description) VALUES (?, ?, ?)");
+        $stmt->execute([$categoryId, $name, $desc !== '' ? $desc : null]);
+    }
+    jsonOut(['ok' => true]);
+}
+
+function handleAdminDeleteSubCategory(PDO $pdo, array $input): void
+{
+    $id = (int)($input['id'] ?? 0);
+    $stmt = $pdo->prepare("DELETE FROM sub_categories WHERE id = ?");
+    $stmt->execute([$id]);
     jsonOut(['ok' => true]);
 }
 
@@ -965,4 +1098,100 @@ function resetDemoData(PDO $pdo): void
     $gStmt->execute(['Swirl Removal & 9H Ceramic Shield', '2020 Porsche 911 Carrera S', 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=900&q=70&sat=-70', 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=900&q=85', 'Full 2-stage paint correction followed by 9H graphene ceramic coating for deep wet-look gloss.']);
     $gStmt->execute(['Track Aero & Forged Wheel Setup', '2021 Nissan GT-R R35', 'https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=900&q=70&sat=-70', 'https://images.unsplash.com/photo-1544829099-b9a0c07fad1a?auto=format&fit=crop&w=900&q=85', 'Installed dry carbon GT wing, lowered on coilovers, and fitted 18-inch forged satin bronze wheels.']);
     $gStmt->execute(['Matte Chrome Delete & Smoked Lighting', '2022 Audi RS5 Sportback', 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=900&q=70&sat=-70', 'https://images.unsplash.com/photo-1614162692292-7ac56d7f7f1e?auto=format&fit=crop&w=900&q=85', 'Full gloss black trim conversion, smoked sequential tail lights, and caliper refinishing in Crimson Red.']);
+
+    ensureCategorySchema($pdo, true);
+}
+
+/**
+ * Ensures `categories` and `sub_categories` tables exist, links `products`
+ * via foreign keys, and seeds default categories/sub-categories if empty.
+ */
+function ensureCategorySchema(PDO $pdo, bool $forceRelink = false): void
+{
+    $pdo->exec(
+        "CREATE TABLE IF NOT EXISTS `categories` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `name` VARCHAR(100) NOT NULL,
+            `description` VARCHAR(255) DEFAULT NULL,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uq_categories_name` (`name`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+
+    $pdo->exec(
+        "CREATE TABLE IF NOT EXISTS `sub_categories` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `category_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(100) NOT NULL,
+            `description` VARCHAR(255) DEFAULT NULL,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uq_sub_categories_cat_name` (`category_id`, `name`),
+            KEY `idx_sub_categories_category_id` (`category_id`),
+            CONSTRAINT `fk_sub_categories_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`)
+                ON UPDATE CASCADE ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+
+    $colCheck = $pdo->query("SHOW COLUMNS FROM `products` LIKE 'category_id'")->fetch();
+    if (!$colCheck) {
+        $pdo->exec("ALTER TABLE `products` MODIFY COLUMN `category` VARCHAR(100) NOT NULL DEFAULT 'Other'");
+        $pdo->exec(
+            "ALTER TABLE `products`
+             ADD COLUMN `category_id` INT UNSIGNED DEFAULT NULL AFTER `category`,
+             ADD COLUMN `sub_category_id` INT UNSIGNED DEFAULT NULL AFTER `category_id`,
+             ADD KEY `idx_products_category_id` (`category_id`),
+             ADD KEY `idx_products_sub_category_id` (`sub_category_id`),
+             ADD CONSTRAINT `fk_products_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON UPDATE CASCADE ON DELETE SET NULL,
+             ADD CONSTRAINT `fk_products_sub_category` FOREIGN KEY (`sub_category_id`) REFERENCES `sub_categories` (`id`) ON UPDATE CASCADE ON DELETE SET NULL"
+        );
+    }
+
+    if ($forceRelink) {
+        $pdo->exec("SET FOREIGN_KEY_CHECKS = 0");
+        $pdo->exec("TRUNCATE TABLE `sub_categories`");
+        $pdo->exec("TRUNCATE TABLE `categories`");
+        $pdo->exec("SET FOREIGN_KEY_CHECKS = 1");
+    }
+
+    $catCount = (int)$pdo->query("SELECT COUNT(*) FROM `categories`")->fetchColumn();
+    if ($catCount === 0) {
+        $seedCats = [
+            'Spoilers'       => ['Rear aero wings, ducktail lips, and trunk spoilers', ['Carbon Wings', 'Trunk Lips']],
+            'Wheels'         => ['Forged and flow-formed motorsport alloy wheels', ['Forged Alloys', 'Single Rims']],
+            'Lighting'       => ['Bi-LED headlights, sequential tail lights, and DRLs', ['Headlights', 'Tail Lights']],
+            'Oils'           => ['Synthetic racing engine oils and friction additives', ['Engine Oils', 'Additives']],
+            'Detailing Kits' => ['Ceramic wash kits, snow foams, and interior care', ['Exterior Kits', 'Interior Care']],
+            'Other'          => ['Universal accessories and workshop hardware', ['Accessories']],
+        ];
+
+        $cIns = $pdo->prepare("INSERT INTO `categories` (`name`, `description`) VALUES (?, ?)");
+        $scIns = $pdo->prepare("INSERT INTO `sub_categories` (`category_id`, `name`, `description`) VALUES (?, ?, ?)");
+
+        foreach ($seedCats as $catName => [$catDesc, $subs]) {
+            $cIns->execute([$catName, $catDesc]);
+            $catId = (int)$pdo->lastInsertId();
+            foreach ($subs as $subName) {
+                $scIns->execute([$catId, $subName, $catName . ' - ' . $subName]);
+            }
+        }
+    }
+
+    $unlinked = $pdo->query("SELECT id, category FROM `products` WHERE `category_id` IS NULL")->fetchAll();
+    if (!empty($unlinked)) {
+        $cLookup = $pdo->prepare("SELECT id FROM `categories` WHERE LOWER(name) = LOWER(?) LIMIT 1");
+        $scLookup = $pdo->prepare("SELECT id FROM `sub_categories` WHERE category_id = ? ORDER BY id ASC LIMIT 1");
+        $pUpd = $pdo->prepare("UPDATE `products` SET category_id = ?, sub_category_id = ? WHERE id = ?");
+
+        foreach ($unlinked as $prod) {
+            $cLookup->execute([$prod['category']]);
+            $catId = $cLookup->fetchColumn();
+            if ($catId) {
+                $scLookup->execute([$catId]);
+                $subId = $scLookup->fetchColumn() ?: null;
+                $pUpd->execute([(int)$catId, $subId ? (int)$subId : null, (int)$prod['id']]);
+            }
+        }
+    }
 }

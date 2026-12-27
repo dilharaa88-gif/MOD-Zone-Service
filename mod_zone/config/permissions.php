@@ -18,6 +18,8 @@ return [
         'orders',
         'revenue',
         'products',
+        'categories',
+        'subcategories',
         'services',
         'gallery',
         'users',
@@ -28,6 +30,9 @@ return [
         'dashboard',
         'bookings',
         'orders',
+        'products',
+        'categories',
+        'subcategories',
         'gallery',
     ],
 ];

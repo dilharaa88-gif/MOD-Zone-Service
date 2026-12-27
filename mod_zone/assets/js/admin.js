@@ -37,6 +37,8 @@
         bookings: ['Bookings', 'fa-car-side'],
         orders: ['Orders', 'fa-box'],
         products: ['Parts', 'fa-gears'],
+        categories: ['Categories', 'fa-tags'],
+        subcategories: ['Sub Categories', 'fa-sitemap'],
         services: ['Services', 'fa-wrench'],
         gallery: ['Gallery', 'fa-images'],
         users: ['Users', 'fa-users'],
@@ -50,7 +52,9 @@
         stage: null,
         orderStatus: 'All',
         category: 'All',
-        search: { bookings: '', orders: '', products: '', users: '' },
+        subCategory: 'All',
+        subCatPageFilter: 'All',
+        search: { bookings: '', orders: '', products: '', categories: '', subcategories: '', users: '' },
     };
 
     /* ---- Helpers ------------------------------------------------------------ */
@@ -411,22 +415,93 @@
     }
 
     function renderProducts(state) {
-        const found = state.products.filter((p) => matches('products', p.name, p.category));
-        const inFilter = (f) => found.filter((p) => f === 'All' || (f === 'Low stock' ? isLow(p) : p.category === f));
-        const categories = [...new Set(state.products.map((p) => p.category))];
-        if (!['All', 'Low stock', ...categories].includes(view.category)) view.category = 'All';
+        const catNameOf = (p) => p.category_name || p.category || 'Other';
+        const subNameOf = (p) => p.sub_category_name || '';
+        const found = state.products.filter((p) => matches('products', p.name, catNameOf(p), subNameOf(p)));
+        const inCatFilter = (f) => found.filter((p) => f === 'All' || (f === 'Low stock' ? isLow(p) : catNameOf(p) === f));
 
-        $('productFilters').innerHTML = ['All', 'Low stock', ...categories].map((c) =>
-            filterButton('category', c, c, inFilter(c).length, c === view.category)).join('');
+        const categoryNames = state.categories.length
+            ? state.categories.map((c) => c.name)
+            : [...new Set(state.products.map((p) => catNameOf(p)))];
 
-        rows('productRows', inFilter(view.category), (p) => `
+        if (!['All', 'Low stock', ...categoryNames].includes(view.category)) {
+            view.category = 'All';
+            view.subCategory = 'All';
+        }
+
+        $('productFilters').innerHTML = ['All', 'Low stock', ...categoryNames].map((c) =>
+            filterButton('category', c, c, inCatFilter(c).length, c === view.category)).join('');
+
+        const selectedCat = state.categories.find((c) => c.name === view.category);
+        const catSubs = selectedCat
+            ? state.subCategories.filter((sc) => Number(sc.category_id) === Number(selectedCat.id))
+            : [];
+        const subFiltersEl = $('productSubFilters');
+
+        let finalProducts = inCatFilter(view.category);
+        if (selectedCat && catSubs.length) {
+            const subNames = catSubs.map((sc) => sc.name);
+            if (!['All', ...subNames].includes(view.subCategory)) view.subCategory = 'All';
+            const inSubFilter = (sName) => finalProducts.filter((p) => sName === 'All' || subNameOf(p) === sName);
+
+            subFiltersEl.hidden = false;
+            subFiltersEl.innerHTML = ['All', ...subNames].map((sName) =>
+                filterButton('sub-category', sName, sName === 'All' ? 'All Sub-categories' : sName, inSubFilter(sName).length, sName === view.subCategory)).join('');
+
+            finalProducts = inSubFilter(view.subCategory);
+        } else {
+            view.subCategory = 'All';
+            subFiltersEl.hidden = true;
+            subFiltersEl.innerHTML = '';
+        }
+
+        rows('productRows', finalProducts, (p) => `
             <tr>
                 <td><div class="part"><img src="${esc(p.image_url)}" alt="" loading="lazy"><strong>${esc(p.name)}</strong></div></td>
-                <td data-label="Category">${esc(p.category)}</td>
+                <td data-label="Category">${esc(catNameOf(p))}</td>
+                <td data-label="Sub-category">${esc(subNameOf(p) || '—')}</td>
                 <td class="num" data-label="Price">${DB.formatLKR(p.price)}</td>
                 <td data-label="Stock"><span class="${isLow(p) ? 'stock-low' : ''}">${Number(p.stock_qty) === 0 ? 'Sold out' : `${Number(p.stock_qty)}${isLow(p) ? ' left' : ''}`}</span></td>
                 ${rowButtons('product', p.id, p.name)}
-            </tr>`, 5, state.products.length ? 'No parts match.' : 'No parts yet. Add your first one.');
+            </tr>`, 6, state.products.length ? 'No parts match.' : 'No parts yet. Add your first one.');
+    }
+
+    function renderCategories(state) {
+        const found = state.categories.filter((c) => matches('categories', c.name, c.description || ''));
+        rows('categoryRows', found, (c) => {
+            const subCount = state.subCategories.filter((sc) => Number(sc.category_id) === Number(c.id)).length;
+            const partCount = state.products.filter((p) => Number(p.category_id) === Number(c.id)).length;
+            return `
+            <tr>
+                <td><strong>${esc(c.name)}</strong></td>
+                <td data-label="Description">${esc(c.description || '—')}</td>
+                <td data-label="Sub-categories">${subCount}</td>
+                <td data-label="Parts">${partCount}</td>
+                ${rowButtons('category', c.id, c.name)}
+            </tr>`;
+        }, 5, state.categories.length ? 'No categories match.' : 'No categories yet. Add your first one.');
+    }
+
+    function renderSubCategories(state) {
+        const found = state.subCategories.filter((sc) => matches('subcategories', sc.name, sc.category_name, sc.description || ''));
+        const catNames = state.categories.map((c) => c.name);
+        if (!['All', ...catNames].includes(view.subCatPageFilter)) view.subCatPageFilter = 'All';
+
+        const inFilter = (catName) => found.filter((sc) => catName === 'All' || sc.category_name === catName);
+        $('subCategoryFilters').innerHTML = ['All', ...catNames].map((c) =>
+            filterButton('sub-page-filter', c, c, inFilter(c).length, c === view.subCatPageFilter)).join('');
+
+        rows('subCategoryRows', inFilter(view.subCatPageFilter), (sc) => {
+            const partCount = state.products.filter((p) => Number(p.sub_category_id) === Number(sc.id)).length;
+            return `
+            <tr>
+                <td><strong>${esc(sc.name)}</strong></td>
+                <td data-label="Parent Category">${esc(sc.category_name)}</td>
+                <td data-label="Description">${esc(sc.description || '—')}</td>
+                <td data-label="Parts">${partCount}</td>
+                ${rowButtons('subcategory', sc.id, sc.name)}
+            </tr>`;
+        }, 5, state.subCategories.length ? 'No sub-categories match.' : 'No sub-categories yet. Add your first one.');
     }
 
     function renderServices(state) {
@@ -491,11 +566,59 @@
         if (src) $('productPhoto').src = src;
     }
 
+    function populateSubCategorySelect(categoryId, selectedSubId = '') {
+        const subSelect = $('productSubCategorySelect');
+        if (!subSelect) return;
+        const subs = DB.getState().subCategories.filter((sc) => Number(sc.category_id) === Number(categoryId));
+        subSelect.innerHTML = `<option value="">None / General</option>` +
+            subs.map((sc) => `<option value="${sc.id}" ${Number(sc.id) === Number(selectedSubId) ? 'selected' : ''}>${esc(sc.name)}</option>`).join('');
+    }
+
     function openProduct(id) {
-        const product = id ? byId(DB.getState().products, id) : null;
+        const state = DB.getState();
+        if (!state.categories.length) {
+            toast('Please create at least one category first.', 'error');
+            return;
+        }
+        const product = id ? byId(state.products, id) : null;
         uploadedPhoto = null;
         openForm('product', product ? 'Edit part' : 'Add part', product);
+
+        const catSelect = $('productCategorySelect');
+        catSelect.innerHTML = state.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+
+        let initialCatId = product?.category_id;
+        if (!initialCatId) {
+            const activeCat = state.categories.find((c) => c.name === view.category);
+            initialCatId = activeCat ? activeCat.id : state.categories[0].id;
+        }
+        catSelect.value = String(initialCatId);
+        populateSubCategorySelect(initialCatId, product?.sub_category_id || '');
         showPhoto(product?.image_url);
+    }
+
+    function openCategory(id) {
+        const cat = id ? byId(DB.getState().categories, id) : null;
+        openForm('category', cat ? 'Edit category' : 'Add category', cat);
+    }
+
+    function openSubCategory(id) {
+        const state = DB.getState();
+        if (!state.categories.length) {
+            toast('Please create a parent category first.', 'error');
+            return;
+        }
+        const sub = id ? byId(state.subCategories, id) : null;
+        openForm('subCategory', sub ? 'Edit sub-category' : 'Add sub-category', sub);
+
+        const parentSelect = $('subCategoryParentSelect');
+        parentSelect.innerHTML = state.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+        if (sub?.category_id) {
+            parentSelect.value = String(sub.category_id);
+        } else {
+            const activeCat = state.categories.find((c) => c.name === view.subCatPageFilter);
+            parentSelect.value = String(activeCat ? activeCat.id : state.categories[0].id);
+        }
     }
 
     function readPhoto(e) {
@@ -552,7 +675,9 @@
         'booking-view': ({ view: mode }) => { view.bookings = mode; render(); },
         'stage': ({ value }) => { view.stage = value; render(); },
         'order-filter': ({ value }) => { view.orderStatus = value; render(); },
-        'category': ({ value }) => { view.category = value; render(); },
+        'category': ({ value }) => { view.category = value; view.subCategory = 'All'; render(); },
+        'sub-category': ({ value }) => { view.subCategory = value; render(); },
+        'sub-page-filter': ({ value }) => { view.subCatPageFilter = value; render(); },
         'open-booking': ({ id }) => openBooking(id),
         'move-booking': ({ id, value }) => moveBooking(id, value),
         'delete-booking': async ({ id }) => {
@@ -567,6 +692,18 @@
         'edit-product': ({ id }) => openProduct(id),
         'delete-product': ({ id }) => remove('admin_delete_product', id, 'Delete this part?',
             `${byId(DB.getState().products, id).name} will be removed from the shop.`, 'Part deleted.'),
+        'edit-category': ({ id }) => openCategory(id),
+        'delete-category': ({ id }) => {
+            const c = byId(DB.getState().categories, id);
+            return remove('admin_delete_category', id, `Delete "${c.name}"?`,
+                'This also deletes its sub-categories. Existing parts will remain uncategorized.', 'Category deleted.');
+        },
+        'edit-subcategory': ({ id }) => openSubCategory(id),
+        'delete-subcategory': ({ id }) => {
+            const sc = byId(DB.getState().subCategories, id);
+            return remove('admin_delete_subcategory', id, `Delete "${sc.name}"?`,
+                'Existing parts under this sub-category will remain in their parent category.', 'Sub-category deleted.');
+        },
         'edit-service': ({ id }) => openForm('service', id ? 'Edit service' : 'Add service', id && byId(DB.getState().services, id)),
         'delete-service': ({ id }) => remove('admin_delete_service', id, 'Delete this service?',
             `Customers can no longer book ${byId(DB.getState().services, id).title}. Existing bookings stay, without a service name.`, 'Service deleted.'),
@@ -625,9 +762,22 @@
         });
         window.addEventListener('hashchange', showPage);
         $('productFile').addEventListener('change', readPhoto);
+        $('productCategorySelect').addEventListener('change', (e) => {
+            populateSubCategorySelect(e.target.value, '');
+        });
 
         initForm('product', 'admin_save_product', 'Part saved.', (data) => ({
-            ...data, id: Number(data.id), image_url: uploadedPhoto || data.image_url || DEFAULT_PART_PHOTO,
+            ...data,
+            id: Number(data.id),
+            category_id: Number(data.category_id),
+            sub_category_id: data.sub_category_id ? Number(data.sub_category_id) : 0,
+            image_url: uploadedPhoto || data.image_url || DEFAULT_PART_PHOTO,
+        }));
+        initForm('category', 'admin_save_category', 'Category saved.', (data) => ({ ...data, id: Number(data.id) }));
+        initForm('subCategory', 'admin_save_subcategory', 'Sub-category saved.', (data) => ({
+            ...data,
+            id: Number(data.id),
+            category_id: Number(data.category_id),
         }));
         initForm('service', 'admin_save_service', 'Service saved.', (data) => ({ ...data, id: Number(data.id) }));
         initForm('gallery', 'admin_save_gallery', 'Build added.');
@@ -643,6 +793,8 @@
         renderBookings(state);
         renderOrders(state);
         renderProducts(state);
+        renderCategories(state);
+        renderSubCategories(state);
         renderServices(state);
         renderGallery(state);
         renderUsers(state);
