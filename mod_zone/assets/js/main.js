@@ -185,7 +185,7 @@
                 <div class="footer-bottom">
                     <div class="container footer-bottom-inner">
                         <p>&copy; ${new Date().getFullYear()} MOD Zone. All rights reserved.</p>
-                        <p class="muted-text">Connected to MySQL (mod_zone_db).</p>
+                        <p class="muted-text">Connected to MySQL (mod_zone).</p>
                     </div>
                 </div>
             </footer>

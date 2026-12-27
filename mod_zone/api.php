@@ -1,13 +1,13 @@
 <?php
 /**
- * MOD Zone - JSON REST API Backend (PHP & MySQL PDO)
- * Connects the HTML/CSS/JS frontend to mod_zone_db.
+ * MOD Zone - JSON REST API Backend (PHP 8+ & MySQL PDO)
+ * Connects the HTML/CSS/JS frontend to mod_zone.
  */
 
 ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
 
-require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/config/db.php';
 
 try {
     $pdo = getDB();

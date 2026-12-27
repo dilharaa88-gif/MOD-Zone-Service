@@ -1,6 +1,6 @@
 /**
  * MOD Zone - MySQL API Client & Cart Store
- * Connects the HTML/CSS/JS frontend to api.php (PHP 8+ & MySQL mod_zone_db).
+ * Connects the HTML/CSS/JS frontend to api.php (PHP 8+ & MySQL mod_zone).
  */
 
 (function (window) {
