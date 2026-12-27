@@ -47,22 +47,48 @@
         });
     }
 
+    async function parseJsonSafe(res) {
+        const text = await res.text();
+        try {
+            return JSON.parse(text);
+        } catch (err) {
+            return {
+                ok: false,
+                message: 'Server returned an unexpected response. Make sure Apache & MySQL are running in XAMPP (http://localhost/mod_zone/).',
+            };
+        }
+    }
+
     async function apiGet(action, params = {}) {
-        const qs = new URLSearchParams({ action, ...params });
-        const res = await fetch(`${API_URL}?${qs.toString()}`, {
-            credentials: 'same-origin',
-        });
-        return res.json();
+        try {
+            const qs = new URLSearchParams({ action, ...params });
+            const res = await fetch(`${API_URL}?${qs.toString()}`, {
+                credentials: 'same-origin',
+            });
+            return await parseJsonSafe(res);
+        } catch (err) {
+            return {
+                ok: false,
+                message: 'Cannot reach api.php. Open the site via http://localhost/mod_zone/ instead of file://.',
+            };
+        }
     }
 
     async function apiPost(action, payload = {}) {
-        const res = await fetch(`${API_URL}?action=${encodeURIComponent(action)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'same-origin',
-            body: JSON.stringify(payload),
-        });
-        return res.json();
+        try {
+            const res = await fetch(`${API_URL}?action=${encodeURIComponent(action)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify(payload),
+            });
+            return await parseJsonSafe(res);
+        } catch (err) {
+            return {
+                ok: false,
+                message: 'Cannot reach api.php. Open the site via http://localhost/mod_zone/ instead of file://.',
+            };
+        }
     }
 
     /**
