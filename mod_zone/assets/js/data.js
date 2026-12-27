@@ -6,7 +6,6 @@
 (function (window) {
     'use strict';
 
-    const CART_KEY = 'mod_zone_cart';
     const WHATSAPP_NUMBER = '94771234567';
     const API_URL = 'api.php';
 
@@ -18,6 +17,8 @@
         user: null,
         bookings: [],
         orders: [],
+        users: [],
+        permissions: [],
         apiReady: false,
     };
 
@@ -54,7 +55,7 @@
         } catch (err) {
             return {
                 ok: false,
-                message: 'Server returned an unexpected response. Make sure Apache & MySQL are running in XAMPP (http://localhost/mod_zone/).',
+                message: 'Something went wrong. Please try again shortly.',
             };
         }
     }
@@ -69,7 +70,7 @@
         } catch (err) {
             return {
                 ok: false,
-                message: 'Cannot reach api.php. Open the site via http://localhost/mod_zone/ instead of file://.',
+                message: 'We can’t connect right now. Check your internet and try again.',
             };
         }
     }
@@ -86,7 +87,7 @@
         } catch (err) {
             return {
                 ok: false,
-                message: 'Cannot reach api.php. Open the site via http://localhost/mod_zone/ instead of file://.',
+                message: 'We can’t connect right now. Check your internet and try again.',
             };
         }
     }
@@ -106,6 +107,8 @@
                     user: data.user || null,
                     bookings: data.bookings || [],
                     orders: data.orders || [],
+                    users: data.users || [],
+                    permissions: data.permissions || [],
                     apiReady: true,
                 };
             }
@@ -120,6 +123,11 @@
         return state;
     }
 
+    /** True if the signed-in user's role has this permission (config/permissions.php). */
+    function can(permission) {
+        return state.permissions.includes(permission);
+    }
+
     function getCurrentUser() {
         return state.user;
     }
@@ -127,9 +135,15 @@
     /**
      * Shopping Cart Helpers (localStorage)
      */
+    // Each account has its own cart. Guests have none.
+    function cartKey() {
+        return `mod_zone_cart_${state.user.id}`;
+    }
+
     function getCart() {
+        if (!state.user) return [];
         try {
-            const raw = localStorage.getItem(CART_KEY);
+            const raw = localStorage.getItem(cartKey());
             const parsed = raw ? JSON.parse(raw) : [];
             return Array.isArray(parsed) ? parsed : [];
         } catch (err) {
@@ -138,7 +152,7 @@
     }
 
     function saveCart(cart) {
-        localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        if (state.user) localStorage.setItem(cartKey(), JSON.stringify(cart));
     }
 
     function getCartCount() {
@@ -146,6 +160,8 @@
     }
 
     function addToCart(productId, qty = 1) {
+        if (!state.user) return { ok: false, message: 'Please log in to add items to your cart.' };
+
         const product = state.products.find((p) => Number(p.id) === Number(productId));
         if (!product) return { ok: false, message: 'Product not found.' };
         if (Number(product.stock_qty) <= 0) return { ok: false, message: 'This item is out of stock.' };
@@ -200,7 +216,7 @@
     }
 
     function clearCart() {
-        localStorage.removeItem(CART_KEY);
+        if (state.user) localStorage.removeItem(cartKey());
     }
 
     window.ModZoneDB = {
@@ -213,6 +229,7 @@
         bootstrap,
         getState,
         getCurrentUser,
+        can,
         getCart,
         saveCart,
         getCartCount,
