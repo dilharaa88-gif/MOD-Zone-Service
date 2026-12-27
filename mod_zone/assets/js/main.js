@@ -1077,6 +1077,16 @@
         const regTabBtn = document.getElementById('tabRegisterBtn');
         const loginForm = document.getElementById('loginForm');
         const regForm = document.getElementById('registerForm');
+        const authAlertBox = document.getElementById('authAlertBox');
+
+        function showAuthAlert(message, type = 'error') {
+            if (!authAlertBox) return;
+            authAlertBox.innerHTML = `<div class="alert alert-${type === 'success' ? 'success' : 'error'}"><span>${esc(message)}</span></div>`;
+        }
+
+        function clearAuthAlert() {
+            if (authAlertBox) authAlertBox.innerHTML = '';
+        }
 
         function renderAuthState() {
             const state = DB.getState();
@@ -1146,6 +1156,7 @@
 
         if (loginTabBtn && regTabBtn) {
             loginTabBtn.addEventListener('click', () => {
+                clearAuthAlert();
                 loginTabBtn.classList.replace('btn-outline', 'btn-primary');
                 regTabBtn.classList.replace('btn-primary', 'btn-outline');
                 loginForm.style.display = 'block';
@@ -1153,6 +1164,7 @@
             });
 
             regTabBtn.addEventListener('click', () => {
+                clearAuthAlert();
                 regTabBtn.classList.replace('btn-outline', 'btn-primary');
                 loginTabBtn.classList.replace('btn-primary', 'btn-outline');
                 regForm.style.display = 'block';
@@ -1163,12 +1175,26 @@
         if (loginForm) {
             loginForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
+                clearAuthAlert();
+                const submitBtn = loginForm.querySelector('button[type="submit"]');
+                const origText = submitBtn ? submitBtn.innerHTML : 'Sign In';
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing In...';
+                }
+
                 const res = await DB.apiPost('login', {
                     email: document.getElementById('loginEmail').value.trim(),
                     password: document.getElementById('loginPassword').value,
                 });
 
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = origText;
+                }
+
                 if (!res.ok) {
+                    showAuthAlert(res.message || 'Login failed.', 'error');
                     showToast(res.message || 'Login failed.', 'error');
                     return;
                 }
@@ -1187,6 +1213,14 @@
         if (regForm) {
             regForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
+                clearAuthAlert();
+                const submitBtn = regForm.querySelector('button[type="submit"]');
+                const origText = submitBtn ? submitBtn.innerHTML : 'Create Account';
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...';
+                }
+
                 const res = await DB.apiPost('register', {
                     name: document.getElementById('regName').value.trim(),
                     phone: document.getElementById('regPhone').value.trim(),
@@ -1194,7 +1228,13 @@
                     password: document.getElementById('regPassword').value,
                 });
 
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = origText;
+                }
+
                 if (!res.ok) {
+                    showAuthAlert(res.message || 'Registration failed.', 'error');
                     showToast(res.message || 'Registration failed.', 'error');
                     return;
                 }

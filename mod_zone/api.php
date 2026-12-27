@@ -4,6 +4,7 @@
  * Connects the HTML/CSS/JS frontend to mod_zone.
  */
 
+ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config/db.php';
@@ -449,6 +450,12 @@ function handleRegister(PDO $pdo, array $input): void
     $roleStmt->execute();
     $roleId = (int)$roleStmt->fetchColumn();
 
+    if ($roleId <= 0) {
+        $pdo->exec("INSERT IGNORE INTO roles (role_name, description) VALUES ('user', 'Registered customer')");
+        $roleStmt->execute();
+        $roleId = (int)$roleStmt->fetchColumn();
+    }
+
     $hash = password_hash($password, PASSWORD_BCRYPT);
     $ins = $pdo->prepare(
         "INSERT INTO users (role_id, full_name, email, phone, password_hash, is_active)
@@ -648,7 +655,7 @@ function handleAdminSaveProduct(PDO $pdo, array $input): void
     $allowedCats = ['Spoilers', 'Wheels', 'Lighting', 'Oils', 'Detailing Kits', 'Other'];
     if (!in_array($cat, $allowedCats, true)) $cat = 'Other';
 
-    if (str_starts_with($img, 'data:image/')) {
+    if (strpos($img, 'data:image/') === 0) {
         $saved = saveBase64Image($img, 'products');
         if ($saved) $img = $saved;
     }
@@ -753,6 +760,17 @@ function handleAdminDeleteGallery(PDO $pdo, array $input): void
 // ============================================================================
 function ensureDemoDataSeeded(PDO $pdo): void
 {
+    $roleCount = (int)$pdo->query("SELECT COUNT(*) FROM roles")->fetchColumn();
+    if ($roleCount === 0) {
+        $pdo->exec(
+            "INSERT IGNORE INTO roles (role_name, description) VALUES
+            ('admin', 'Full system access, pricing, users, inventory, and reports'),
+            ('moderator', 'Manage bookings, live job statuses, order slip verification, and gallery'),
+            ('user', 'Registered customer with digital service book and order history'),
+            ('guest', 'Unauthenticated visitor (browse, estimate, tracker, optional guest checkout)')"
+        );
+    }
+
     $userCount = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
     if ($userCount > 0) {
         return;
